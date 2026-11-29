@@ -1,6 +1,6 @@
 <?php
 
-use App\Livewire\Admin\CorrectionReminders;
+use App\Livewire\Admin\Reminders;
 use App\Mail\CorrectionRequestMail;
 use App\Models\Child;
 use App\Models\EmailToken;
@@ -84,11 +84,49 @@ test('lists only refused families and children of the active season', function (
     $old = ($this->createRequest)('ancienne@example.com', GiftRequest::STATUS_REJECTED, $oldSeason, 'Ancienne saison');
     ($this->makeChild)($old, 'Léo', Child::STATUS_REJECTED, 'Ancienne saison enfant');
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->assertViewHas('requests', fn ($requests) => $requests->pluck('family.email')->all() === ['refusee@example.com'])
         ->assertViewHas('children', fn ($children) => $children->pluck('first_name')->all() === ['Emma'])
         ->assertSee('Justificatif illisible')
-        ->assertSee('Préciser la taille');
+        ->assertDontSee('Préciser la taille')
+        ->set('tab', Reminders::LIST_CHILDREN)
+        ->assertSee('Préciser la taille')
+        ->assertDontSee('Justificatif illisible');
+});
+
+test('tabs show the count of each list', function () {
+    ($this->createRequest)('refusee@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
+    $validated = ($this->createRequest)('enfants@example.com', GiftRequest::STATUS_VALIDATED);
+    ($this->makeChild)($validated, 'Emma', Child::STATUS_REJECTED, 'Préciser la taille');
+    ($this->makeChild)($validated, 'Hugo', Child::STATUS_REJECTED, 'Préciser le cadeau');
+
+    Livewire::actingAs($this->admin)->test(Reminders::class)
+        ->assertSee('Familles refusées (1)')
+        ->assertSee('Enfants refusés (2)')
+        ->assertSee('Liens demandés non utilisés (0)');
+});
+
+test('an unknown tab falls back to the refused families', function () {
+    ($this->createRequest)('refusee@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
+
+    Livewire::actingAs($this->admin)->test(Reminders::class)
+        ->set('tab', 'inconnu')
+        ->assertViewHas('currentTab', Reminders::LIST_REQUESTS)
+        ->assertSee('Justificatif illisible');
+});
+
+test('the selection of both correction tabs is sent in one email per family', function () {
+    $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
+    $child = ($this->makeChild)($request, 'Emma', Child::STATUS_REJECTED, 'Préciser la taille');
+
+    Livewire::actingAs($this->admin)->test(Reminders::class)
+        ->set('selectedRequestIds', [$request->id])
+        ->set('tab', Reminders::LIST_CHILDREN)
+        ->set('selectedChildIds', [$child->id])
+        ->assertSee('2 ligne(s) sélectionnée(s)')
+        ->call('sendReminders');
+
+    Mail::assertQueuedCount(1);
 });
 
 test('shows the date of the last change made by the family', function () {
@@ -102,7 +140,7 @@ test('shows the date of the last change made by the family', function () {
     ]);
     $log->forceFill(['created_at' => now()->setDate(2026, 11, 2)->setTime(14, 30)])->save();
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->assertSee('02/11/2026 14:30');
 });
 
@@ -110,13 +148,13 @@ test('toggle all selects every line of a list then clears it', function () {
     $first = ($this->createRequest)('a@example.com', GiftRequest::STATUS_REJECTED, comment: 'Commentaire A');
     $second = ($this->createRequest)('b@example.com', GiftRequest::STATUS_REJECTED, comment: 'Commentaire B');
 
-    $component = Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
-        ->call('toggleAll', CorrectionReminders::LIST_REQUESTS);
+    $component = Livewire::actingAs($this->admin)->test(Reminders::class)
+        ->call('toggleAll', Reminders::LIST_REQUESTS);
 
     expect($component->get('selectedRequestIds'))->toEqualCanonicalizing([$first->id, $second->id]);
     expect($component->get('selectedChildIds'))->toBe([]);
 
-    $component->call('toggleAll', CorrectionReminders::LIST_REQUESTS);
+    $component->call('toggleAll', Reminders::LIST_REQUESTS);
 
     expect($component->get('selectedRequestIds'))->toBe([]);
 });
@@ -128,7 +166,7 @@ test('resends the correction request with a new 48h link, one email per family',
 
     $oldToken = EmailToken::createForEmail('famille@example.com');
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedRequestIds', [$request->id])
         ->set('selectedChildIds', [$emma->id])
         ->call('sendReminders')
@@ -155,7 +193,7 @@ test('a refused child alone receives the same message as its correction request'
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_VALIDATED);
     $emma = ($this->makeChild)($request, 'Emma', Child::STATUS_REJECTED, 'Préciser la taille');
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedChildIds', [$emma->id])
         ->call('sendReminders');
 
@@ -167,7 +205,7 @@ test('lines no longer refused or from another season are ignored', function () {
     $validated = ($this->createRequest)('validee@example.com', GiftRequest::STATUS_VALIDATED);
     $validatedChild = ($this->makeChild)($validated, 'Hugo', Child::STATUS_VALIDATED);
 
-    $component = Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    $component = Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedRequestIds', [$request->id, $validated->id])
         ->set('selectedChildIds', [$validatedChild->id]);
 
@@ -183,7 +221,7 @@ test('no reminder is sent once the modification deadline has passed', function (
     $this->season->update(['modification_deadline' => now()->subDay()]);
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->assertSee('ne peuvent plus corriger')
         ->set('selectedRequestIds', [$request->id])
         ->call('sendReminders');
@@ -195,7 +233,7 @@ test('no reminder is sent while registrations are blocked by an admin', function
     Setting::setValue(Setting::REGISTRATION_BLOCKED, '1');
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->assertSee('ne peuvent plus corriger')
         ->set('selectedRequestIds', [$request->id])
         ->call('sendReminders');
@@ -206,7 +244,7 @@ test('no reminder is sent while registrations are blocked by an admin', function
 test('the deadline is read again when sending, not kept from the page opening', function () {
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
 
-    $component = Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    $component = Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedRequestIds', [$request->id]);
 
     // Another admin moves the deadline into the past while the page is open
@@ -222,8 +260,8 @@ test('a child without comment is not reminded and cannot be selected', function 
     $emma = ($this->makeChild)($request, 'Emma', Child::STATUS_REJECTED, 'Préciser la taille');
     $hugo = ($this->makeChild)($request, 'Hugo', Child::STATUS_REJECTED);
 
-    $component = Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
-        ->call('toggleAll', CorrectionReminders::LIST_CHILDREN);
+    $component = Livewire::actingAs($this->admin)->test(Reminders::class)
+        ->call('toggleAll', Reminders::LIST_CHILDREN);
 
     expect($component->get('selectedChildIds'))->toBe([$emma->id]);
 
@@ -237,7 +275,7 @@ test('a family with only children without comment receives nothing', function ()
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_VALIDATED);
     $hugo = ($this->makeChild)($request, 'Hugo', Child::STATUS_REJECTED);
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedChildIds', [$hugo->id])
         ->call('sendReminders')
         ->assertSee('Aucun rappel envoyé');
@@ -249,7 +287,7 @@ test('the selection count only includes lines still listed', function () {
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
     $other = ($this->createRequest)('autre@example.com', GiftRequest::STATUS_REJECTED, comment: 'Adresse incomplète');
 
-    $component = Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    $component = Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedRequestIds', [$request->id, $other->id])
         ->assertViewHas('selectedCount', 2);
 
@@ -263,15 +301,15 @@ test('select all is shown checked when every line with a comment is selected', f
     ($this->createRequest)('a@example.com', GiftRequest::STATUS_REJECTED, comment: 'Commentaire A');
     ($this->createRequest)('b@example.com', GiftRequest::STATUS_REJECTED);
 
-    Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
-        ->call('toggleAll', CorrectionReminders::LIST_REQUESTS)
+    Livewire::actingAs($this->admin)->test(Reminders::class)
+        ->call('toggleAll', Reminders::LIST_REQUESTS)
         ->assertViewHas('allRequestsSelected', true);
 });
 
 test('lines corrected in the meantime are reported as such', function () {
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
 
-    $component = Livewire::actingAs($this->admin)->test(CorrectionReminders::class)
+    $component = Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedRequestIds', [$request->id]);
 
     $request->update(['status' => GiftRequest::STATUS_PENDING]);
@@ -285,11 +323,11 @@ test('the page is reserved to admins', function (string $roleName) {
     $user = User::factory()->create();
     $user->assignRole($roleName);
 
-    $this->actingAs($user)->get(route('admin.correction-reminders'))->assertForbidden();
+    $this->actingAs($user)->get(route('admin.reminders'))->assertForbidden();
 })->with([Role::VALIDATOR, Role::FAMILY_VALIDATOR, Role::ORGANIZER, Role::RECEPTION]);
 
 test('admins can open the page', function () {
-    $this->actingAs($this->admin)->get(route('admin.correction-reminders'))->assertOk();
+    $this->actingAs($this->admin)->get(route('admin.reminders'))->assertOk();
 });
 
 test('gift requests expose their status label and badge class', function (string $status, string $label, string $badge) {

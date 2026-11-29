@@ -112,7 +112,7 @@ Admin modules under /admin:
 - Dashboard
 - FamilyValidation
 - Validation
-- CorrectionReminders
+- Reminders (/admin/relances)
 - LabelGeneration
 - GiftReception
 - GiftDelivery
@@ -198,7 +198,7 @@ Validation (gift validation):
 - Decides pending children only (validate, correction, final refusal); other children are left untouched.
 - Children may be left pending (e.g. a correction for one child only, at least one decision required): the request is touched and goes to the end of the queue, staying there while it has pending children.
 - Uses DB transaction and row-level locks for consistency; skips a request sent back to pending in the meantime.
-- Sends correction emails from the shared SendsRejectionEmail concern (childRejectionComment() / combineRejectionComments() build the email comment, reused by CorrectionReminders).
+- Sends correction emails from the shared SendsRejectionEmail concern (childRejectionComment() / combineRejectionComments() build the email comment, reused by Reminders).
 
 ### Label and distribution flow
 
@@ -224,6 +224,8 @@ Validation (gift validation):
 - SlotAssignmentService: lazy, capacity-aware assignment and recalculation of pickup slot windows.
 - AddressValidationService: Swiss Post API validation.
 - PhoneValidationService: CH parsing/validation/formatting.
+- FamilyMailer: queueForRequest() / queueForEmail() queue a family email and record it in SentMailLog + AdminActionLog.
+- AccessLinkReminderService: emails that requested an access link this season without registering (Reminders page), and their reminder.
 - AccessLinkRequestGuard: limits public access link requests per email, per IP and globally (config mail.access_link_limits); a flood on many IPs blocks all link requests for a while and queues AccessLinkFloodAlertMail to admins once. Client IP needs TRUSTED_PROXIES behind a reverse proxy.
 - RegistrationFunnel: anonymous per season/step counters (RegistrationFunnelCounter, no timestamps, no family data) of the family registration flow, read on the RegistrationFunnelStats page. A step is counted once per registration thanks to email_tokens.funnel_steps, which is carried to a new link and deleted with the expired token (a family returning after expiry counts as a new registration). Families that already have a request this season are not counted. Add a step: constant on the model, RegistrationFunnel::STEPS (flow order), recordFunnelStep() in the form. Recording never throws.
 - FamilyDuplicateService: duplicate scoring and merge transaction.
@@ -259,7 +261,7 @@ Admin components:
 - Dashboard: season-scoped KPI counters.
 - FamilyValidation: household-level queue validation.
 - Validation: child (gift) queue validation of validated families, with lock and transaction semantics.
-- CorrectionReminders: lists families (requests) and children of the active season in status rejected ("Refusé", correction expected), with their comment, refusal date and last family edit (FamilySubmissionLog); the checked lines receive their correction request again (CorrectionRequestMail, same comment, new 48h link), one email per family, logged as SentMailLog::PURPOSE_CORRECTION_REMINDER. Each family is sent under a row lock of its request (lines corrected in the meantime are skipped); lines without comment cannot be selected. Disabled whenever families cannot modify their request (SeasonService::getRegistrationClosedMessage: admin block or modification deadline passed, season read again on every request). Admin only.
+- Reminders ("Relances", admin only): three tabs (?tab=, Reminders::TABS) with their counts. Tabs "Familles refusées" / "Enfants refusés" (correction reminders): lists families (requests) and children of the active season in status rejected ("Refusé", correction expected), with their comment, refusal date and last family edit (FamilySubmissionLog); the checked lines receive their correction request again (CorrectionRequestMail, same comment, new 48h link), one email per family, logged as SentMailLog::PURPOSE_CORRECTION_REMINDER. Each family is sent under a row lock of its request (lines corrected in the meantime are skipped); lines without comment cannot be selected. Disabled whenever families cannot modify their request (SeasonService::getRegistrationClosedMessage: admin block or modification deadline passed, season read again on every request); the selection is shared by both tabs. Tab "Liens demandés non utilisés" (App\Services\AccessLinkReminderService, lines UnusedAccessLink): emails with a SentMailLog::PURPOSE_ACCESS_LINK since the season start and no request this season (case-insensitive email), excluded families and families at the consecutive years limit left out. Clicks are not stored: "Lien ouvert" (link_opened in email_tokens.funnel_steps) is only known while the token exists, otherwise "Inconnu"; an opened link cannot be reminded (its token would be replaced in the open form). The checked emails (list recomputed server side) receive AccessLinkReminderMail (new 48h token, own CustomText texts), logged as SentMailLog::PURPOSE_ACCESS_LINK_REMINDER (last reminder date shown). Disabled when new families cannot register (getRegistrationClosedMessage without request: admin block, deadline passed or gift limit reached).
 - LabelGeneration: status transition to printed + PDF generation/history.
 - GiftReception: printed -> received transitions.
 - GiftDelivery: received -> given transitions.
@@ -281,6 +283,7 @@ Admin components:
 Mails are queued, not sent synchronously:
 
 - AccessLinkMail
+- AccessLinkReminderMail (extends AccessLinkMail, only its CustomText keys change)
 - CorrectionRequestMail
 - FinalRejectionMail
 - GiftReceivedMail
@@ -347,6 +350,8 @@ Table helpers: table-full (full width table with row dividers), table-head (thea
 Statistic helpers: stat-bar (horizontal bar on a progress element, no inline width needed), stat-grid (responsive three-column grid, stat-grid--spaced adds top spacing), stat-item (centered statistic inside a stat-grid), stat-pair (two statistics side by side inside one stat-card, e.g. families / children).
 
 Text helpers: text-multiline (free text keeping line breaks, e.g. custom texts outside notices), intro-text (introduction paragraph on public pages, combine with text-multiline for custom texts), pickup-address (pickup address on its own line under the family pickup commitment sentence).
+
+Tab helpers: tab-bar (row of tabs above the content), tab-item (tab button) + tab-item--active (current tab).
 
 Selectable list helpers: checkbox-input (row / select-all checkbox), table-header-checkbox + table-cell-checkbox (narrow checkbox column), selection-bar (selection count + action button), table-cell-comment (free text comment cell keeping line breaks), cell-subtext (small muted second line in a table cell).
 

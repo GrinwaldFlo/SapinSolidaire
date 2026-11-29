@@ -16,6 +16,15 @@ class AccessLinkMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     /**
+     * Customizable texts of the email (CustomText keys), replaced by the reminder email.
+     */
+    protected const SUBJECT_TEXT = CustomText::MAIL_ACCESS_LINK_SUBJECT;
+
+    protected const INTRO_TEXT = CustomText::MAIL_ACCESS_LINK_INTRO;
+
+    protected const CLOSING_TEXT = CustomText::MAIL_ACCESS_LINK_CLOSING;
+
+    /**
      * Create a new message instance.
      */
     public function __construct(
@@ -31,7 +40,7 @@ class AccessLinkMail extends Mailable implements ShouldQueue
         $replyTo = Setting::getReplyToEmail();
 
         return new Envelope(
-            subject: CustomText::get(CustomText::MAIL_ACCESS_LINK_SUBJECT),
+            subject: CustomText::get(static::SUBJECT_TEXT),
             replyTo: $replyTo ? [$replyTo] : [],
         );
     }
@@ -47,8 +56,8 @@ class AccessLinkMail extends Mailable implements ShouldQueue
             with: [
                 'accessUrl' => url("/cadeau/{$this->token}"),
                 'siteName' => Setting::getSiteName(),
-                'introText' => CustomText::get(CustomText::MAIL_ACCESS_LINK_INTRO),
-                'closingText' => CustomText::get(CustomText::MAIL_ACCESS_LINK_CLOSING),
+                'introText' => CustomText::get(static::INTRO_TEXT),
+                'closingText' => CustomText::get(static::CLOSING_TEXT),
                 'footerText' => CustomText::get(CustomText::MAIL_FOOTER),
             ],
         );

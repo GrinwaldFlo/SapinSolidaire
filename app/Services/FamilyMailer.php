@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AdminActionLog;
+use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\SentMailLog;
 use Illuminate\Mail\Mailable;
@@ -15,26 +16,36 @@ class FamilyMailer
      */
     public function queueForRequest(GiftRequest $request, Mailable $mail, string $purpose): void
     {
-        $familyEmail = $request->family->email;
+        $this->queueForEmail($request->family->email, $mail, $purpose, $request->family, $request->id);
+    }
 
-        Mail::to($familyEmail)->queue($mail);
+    /**
+     * Queue a mail to an email address (family known or not yet registered) and record it
+     * in the sent mail and admin action logs.
+     */
+    public function queueForEmail(
+        string $email,
+        Mailable $mail,
+        string $purpose,
+        ?Family $family = null,
+        ?string $giftRequestId = null,
+    ): void {
+        Mail::to($email)->queue($mail);
 
         SentMailLog::logQueuedMail(
-            recipientEmail: $familyEmail,
+            recipientEmail: $email,
             purpose: $purpose,
             mailable: $mail,
             sender: auth()->user()
         );
 
-        $familyLabel = trim((string) $request->family->full_name) !== ''
-            ? $request->family->full_name
-            : $familyEmail;
+        $familyLabel = trim((string) $family?->full_name) !== '' ? $family->full_name : $email;
 
         AdminActionLog::record(
             AdminActionLog::ACTION_EMAIL_SENT,
-            "E-mail envoyé ({$mail->envelope()->subject}) à {$familyEmail} (famille: {$familyLabel})",
-            $request->family_id,
-            $request->id,
+            "E-mail envoyé ({$mail->envelope()->subject}) à {$email} (famille: {$familyLabel})",
+            $family?->id,
+            $giftRequestId,
         );
     }
 }

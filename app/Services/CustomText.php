@@ -40,6 +40,12 @@ class CustomText
 
     public const MAIL_ACCESS_LINK_CLOSING = 'text_mail_access_link_closing';
 
+    public const MAIL_ACCESS_LINK_REMINDER_SUBJECT = 'text_mail_access_link_reminder_subject';
+
+    public const MAIL_ACCESS_LINK_REMINDER_INTRO = 'text_mail_access_link_reminder_intro';
+
+    public const MAIL_ACCESS_LINK_REMINDER_CLOSING = 'text_mail_access_link_reminder_closing';
+
     public const MAIL_CORRECTION_SUBJECT = 'text_mail_correction_subject';
 
     public const MAIL_CORRECTION_INTRO = 'text_mail_correction_intro';
@@ -189,6 +195,28 @@ class CustomText
                     self::MAIL_ACCESS_LINK_CLOSING => [
                         'label' => 'Conclusion (après le lien)',
                         'default' => "Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.",
+                        'multiline' => true,
+                    ],
+                ],
+            ],
+            'mail_access_link_reminder' => [
+                'title' => "E-mail : relance du lien d'accès (demande non enregistrée)",
+                'texts' => [
+                    self::MAIL_ACCESS_LINK_REMINDER_SUBJECT => [
+                        'label' => 'Sujet',
+                        'default' => 'Rappel : votre demande de cadeau - {site}',
+                        'multiline' => false,
+                        'placeholders' => self::PLACEHOLDER_SITE,
+                    ],
+                    self::MAIL_ACCESS_LINK_REMINDER_INTRO => [
+                        'label' => 'Introduction (avant le lien)',
+                        'default' => "Vous avez demandé un lien pour accéder au formulaire de demande de cadeau, mais nous n'avons pas encore reçu votre demande.\nVoici un nouveau lien pour la faire.",
+                        'multiline' => true,
+                        'help' => 'Envoyé depuis la page Relances aux adresses ayant demandé un lien cette saison sans enregistrer de demande.',
+                    ],
+                    self::MAIL_ACCESS_LINK_REMINDER_CLOSING => [
+                        'label' => 'Conclusion (après le lien)',
+                        'default' => "Si vous avez déjà fait votre demande ou si vous n'en avez plus besoin, vous pouvez ignorer cet e-mail.",
                         'multiline' => true,
                     ],
                 ],
