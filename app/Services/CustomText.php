@@ -40,6 +40,12 @@ class CustomText
 
     public const MAIL_ACCESS_LINK_CLOSING = 'text_mail_access_link_closing';
 
+    public const MAIL_ACCESS_LINK_REMINDER_SUBJECT = 'text_mail_access_link_reminder_subject';
+
+    public const MAIL_ACCESS_LINK_REMINDER_INTRO = 'text_mail_access_link_reminder_intro';
+
+    public const MAIL_ACCESS_LINK_REMINDER_CLOSING = 'text_mail_access_link_reminder_closing';
+
     public const MAIL_CORRECTION_SUBJECT = 'text_mail_correction_subject';
 
     public const MAIL_CORRECTION_INTRO = 'text_mail_correction_intro';
@@ -82,13 +88,14 @@ class CustomText
     /**
      * Texts grouped by section, in display order.
      *
-     * @return array<string, array{title: string, texts: array<string, array{label: string, default: string, multiline: bool, help?: string, placeholders?: array<string, string>}>}>
+     * @return array<string, array{title: string, tab: string, texts: array<string, array{label: string, default: string, multiline: bool, help?: string, placeholders?: array<string, string>}>}>
      */
     public static function groups(): array
     {
         return [
             'home' => [
                 'title' => "Page d'accueil",
+                'tab' => 'Accueil',
                 'texts' => [
                     self::HOME_INTRODUCTION => [
                         'label' => "Texte d'introduction",
@@ -117,6 +124,7 @@ class CustomText
             ],
             'registration' => [
                 'title' => 'Inscriptions closes',
+                'tab' => 'Inscriptions closes',
                 'texts' => [
                     self::REGISTRATION_BLOCKED => [
                         'label' => 'Motif du blocage des inscriptions',
@@ -140,6 +148,7 @@ class CustomText
             ],
             'form' => [
                 'title' => 'Formulaire de demande',
+                'tab' => 'Formulaire',
                 'texts' => [
                     self::FORM_SUBMITTED => [
                         'label' => 'Demande enregistrée',
@@ -162,6 +171,7 @@ class CustomText
             ],
             'mail_common' => [
                 'title' => 'E-mails : éléments communs',
+                'tab' => 'E-mails : communs',
                 'texts' => [
                     self::MAIL_FOOTER => [
                         'label' => 'Pied de page',
@@ -174,6 +184,7 @@ class CustomText
             ],
             'mail_access_link' => [
                 'title' => "E-mail : lien d'accès au formulaire",
+                'tab' => "Lien d'accès",
                 'texts' => [
                     self::MAIL_ACCESS_LINK_SUBJECT => [
                         'label' => 'Sujet',
@@ -193,8 +204,32 @@ class CustomText
                     ],
                 ],
             ],
+            'mail_access_link_reminder' => [
+                'title' => "E-mail : relance du lien d'accès (demande non enregistrée)",
+                'tab' => 'Relance du lien',
+                'texts' => [
+                    self::MAIL_ACCESS_LINK_REMINDER_SUBJECT => [
+                        'label' => 'Sujet',
+                        'default' => 'Rappel : votre demande de cadeau - {site}',
+                        'multiline' => false,
+                        'placeholders' => self::PLACEHOLDER_SITE,
+                    ],
+                    self::MAIL_ACCESS_LINK_REMINDER_INTRO => [
+                        'label' => 'Introduction (avant le lien)',
+                        'default' => "Vous avez demandé un lien pour accéder au formulaire de demande de cadeau, mais nous n'avons pas encore reçu votre demande.\nVoici un nouveau lien pour la faire.",
+                        'multiline' => true,
+                        'help' => 'Envoyé depuis la page Relances aux adresses ayant demandé un lien cette saison sans enregistrer de demande.',
+                    ],
+                    self::MAIL_ACCESS_LINK_REMINDER_CLOSING => [
+                        'label' => 'Conclusion (après le lien)',
+                        'default' => "Si vous avez déjà fait votre demande ou si vous n'en avez plus besoin, vous pouvez ignorer cet e-mail.",
+                        'multiline' => true,
+                    ],
+                ],
+            ],
             'mail_correction' => [
                 'title' => 'E-mail : demande de correction',
+                'tab' => 'Correction',
                 'texts' => [
                     self::MAIL_CORRECTION_SUBJECT => [
                         'label' => 'Sujet',
@@ -216,6 +251,7 @@ class CustomText
             ],
             'mail_rejection' => [
                 'title' => 'E-mail : refus définitif',
+                'tab' => 'Refus définitif',
                 'texts' => [
                     self::MAIL_REJECTION_SUBJECT => [
                         'label' => 'Sujet',
@@ -237,6 +273,7 @@ class CustomText
             ],
             'mail_request_complete' => [
                 'title' => 'E-mail : demande complète',
+                'tab' => 'Demande complète',
                 'texts' => [
                     self::MAIL_REQUEST_COMPLETE_SUBJECT => [
                         'label' => 'Sujet',
@@ -260,6 +297,7 @@ class CustomText
             ],
             'mail_gift_received' => [
                 'title' => 'E-mail : cadeaux prêts (confirmation)',
+                'tab' => 'Cadeaux prêts',
                 'texts' => [
                     self::MAIL_GIFT_RECEIVED_SUBJECT => [
                         'label' => 'Sujet',
@@ -287,6 +325,20 @@ class CustomText
                 ],
             ],
         ];
+    }
+
+    /**
+     * Key of the group holding a text, null when the key is unknown.
+     */
+    public static function groupOf(string $key): ?string
+    {
+        foreach (self::groups() as $groupKey => $group) {
+            if (array_key_exists($key, $group['texts'])) {
+                return $groupKey;
+            }
+        }
+
+        return null;
     }
 
     /**

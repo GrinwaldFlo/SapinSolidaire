@@ -92,7 +92,7 @@
                         <span class="text-6xl mb-4 block">✉️</span>
                         <h2 class="text-2xl font-bold text-green-600 dark:text-green-400 mb-4">E-mail envoyé !</h2>
                         <p class="text-muted mb-4">
-                            Un lien d'accès a été envoyé à <strong>{{ $email }}</strong>.
+                            Un e-mail avec le lien d'accès a été envoyé à <strong>{{ $email }}</strong>.
                         </p>
                         <p class="text-muted">
                             Cliquez sur le lien reçu pour continuer votre demande. Le lien est valable pendant 48 heures.

@@ -7,25 +7,40 @@ use App\Models\Child;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\SentMailLog;
+use App\Services\AccessLinkReminderService;
 use App\Services\SeasonService;
+use App\Services\UnusedAccessLink;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Families and children of the active season waiting for a correction (status "Refusé"):
- * the selected ones receive their correction request again, with a new 48h access link.
+ * Reminders of the active season, one tab per list:
+ * - families and children waiting for a correction (status "Refusé"): the selected ones receive
+ *   their correction request again, with a new 48h access link;
+ * - emails that requested an access link without registering a request: the selected ones
+ *   receive a reminder with a new 48h access link.
  */
-class CorrectionReminders extends Component
+class Reminders extends Component
 {
     use SendsRejectionEmail;
 
     public const LIST_REQUESTS = 'requests';
 
     public const LIST_CHILDREN = 'children';
+
+    public const LIST_ACCESS_LINKS = 'access-links';
+
+    public const TABS = [self::LIST_REQUESTS, self::LIST_CHILDREN, self::LIST_ACCESS_LINKS];
+
+    #[Url]
+    public string $tab = self::LIST_REQUESTS;
 
     /**
      * Selected ids per list (sent by the browser: only used to filter the server-side queries).
@@ -38,6 +53,11 @@ class CorrectionReminders extends Component
      * @var array<int, string>
      */
     public array $selectedChildIds = [];
+
+    /**
+     * @var array<int, string>
+     */
+    public array $selectedEmails = [];
 
     /**
      * Active season, read again on every request (deadline or active season may change while the page is open).
@@ -113,8 +133,13 @@ class CorrectionReminders extends Component
             return;
         }
 
-        $query = self::withComment($list === self::LIST_REQUESTS ? $this->rejectedRequestsQuery() : $this->rejectedChildrenQuery());
-        $allIds = $query->pluck('id')->map(fn ($id) => (string) $id)->all();
+        $allIds = match ($list) {
+            self::LIST_ACCESS_LINKS => $this->unusedAccessLinks
+                ->filter(fn (UnusedAccessLink $link) => $link->canBeReminded())
+                ->pluck('email')->all(),
+            self::LIST_REQUESTS => self::withComment($this->rejectedRequestsQuery())->pluck('id')->map(fn ($id) => (string) $id)->all(),
+            default => self::withComment($this->rejectedChildrenQuery())->pluck('id')->map(fn ($id) => (string) $id)->all(),
+        };
 
         $this->{$property} = array_diff($allIds, $this->{$property}) === [] ? [] : $allIds;
     }
@@ -124,6 +149,7 @@ class CorrectionReminders extends Component
         return match ($list) {
             self::LIST_REQUESTS => 'selectedRequestIds',
             self::LIST_CHILDREN => 'selectedChildIds',
+            self::LIST_ACCESS_LINKS => 'selectedEmails',
             default => null,
         };
     }
@@ -145,6 +171,72 @@ class CorrectionReminders extends Component
     public function getCanSendProperty(): bool
     {
         return $this->activeSeason !== null && $this->sendBlockedMessage === null;
+    }
+
+    /**
+     * Reason why families without a request cannot register (admin block, modification deadline
+     * passed or gift limit reached): no access link reminder can be sent, or null.
+     */
+    #[Computed]
+    public function accessLinkBlockedMessage(): ?string
+    {
+        if ($this->activeSeason === null) {
+            return null;
+        }
+
+        return app(SeasonService::class)->getRegistrationClosedMessage($this->activeSeason);
+    }
+
+    public function getCanSendAccessLinksProperty(): bool
+    {
+        return $this->activeSeason !== null && $this->accessLinkBlockedMessage === null;
+    }
+
+    /**
+     * Emails of the active season that requested an access link without registering a request
+     * (computed once per request, shared by the actions and the render).
+     *
+     * @return SupportCollection<int, UnusedAccessLink>
+     */
+    #[Computed]
+    public function unusedAccessLinks(): SupportCollection
+    {
+        return $this->activeSeason ? app(AccessLinkReminderService::class)->unusedLinks($this->activeSeason) : collect();
+    }
+
+    /**
+     * Send a reminder with a new 48h access link to the selected emails still without a request.
+     */
+    public function sendAccessLinkReminders(): void
+    {
+        if (! $this->can_send_access_links) {
+            return;
+        }
+
+        if ($this->selectedEmails === []) {
+            session()->flash('error', 'Aucune ligne sélectionnée.');
+
+            return;
+        }
+
+        try {
+            $sent = app(AccessLinkReminderService::class)->send($this->activeSeason, $this->selectedEmails);
+        } catch (LockTimeoutException) {
+            session()->flash('error', 'Une autre relance est en cours d\'envoi, veuillez réessayer dans un instant.');
+
+            return;
+        }
+
+        $this->selectedEmails = [];
+        unset($this->unusedAccessLinks);
+
+        if ($sent === 0) {
+            session()->flash('error', 'Aucune relance envoyée : les adresses sélectionnées ont enregistré une demande, ouvert leur lien ou été relancées entre-temps.');
+
+            return;
+        }
+
+        session()->flash('message', "Relance envoyée à {$sent} adresse(s), avec un nouveau lien valable 48h.");
     }
 
     /**
@@ -248,15 +340,31 @@ class CorrectionReminders extends Component
         $requests = $this->activeSeason ? $this->rejectedRequests() : new Collection;
         $children = $this->activeSeason ? $this->rejectedChildren() : new Collection;
 
-        return view('livewire.admin.correction-reminders', [
+        $accessLinks = $this->unusedAccessLinks;
+        $selectedRequestCount = $requests->pluck('id')->intersect($this->selectedRequestIds)->count();
+        $selectedChildCount = $children->pluck('id')->intersect($this->selectedChildIds)->count();
+        $selectableEmails = $accessLinks->filter(fn (UnusedAccessLink $link) => $link->canBeReminded())->pluck('email');
+
+        return view('livewire.admin.reminders', [
             'activeSeason' => $this->activeSeason,
+            'tabs' => [
+                self::LIST_REQUESTS => "Familles refusées ({$requests->count()})",
+                self::LIST_CHILDREN => "Enfants refusés ({$children->count()})",
+                self::LIST_ACCESS_LINKS => "Liens demandés non utilisés ({$accessLinks->count()})",
+            ],
+            'currentTab' => in_array($this->tab, self::TABS, true) ? $this->tab : self::LIST_REQUESTS,
             'requests' => $requests,
             'children' => $children,
+            'accessLinks' => $accessLinks,
+            'allAccessLinksSelected' => $selectableEmails->isNotEmpty() && $selectableEmails->diff($this->selectedEmails)->isEmpty(),
+            'selectedAccessLinkCount' => $selectableEmails->intersect($this->selectedEmails)->count(),
             'allRequestsSelected' => self::allSelected($requests, $this->selectedRequestIds),
             'allChildrenSelected' => self::allSelected($children, $this->selectedChildIds),
-            // Only the selected lines still listed (a line corrected in the meantime is no longer sent)
-            'selectedCount' => $requests->pluck('id')->intersect($this->selectedRequestIds)->count()
-                + $children->pluck('id')->intersect($this->selectedChildIds)->count(),
+            // Only the selected lines still listed (a line corrected in the meantime is no longer sent),
+            // per tab: the selection is shared by both correction tabs
+            'selectedRequestCount' => $selectedRequestCount,
+            'selectedChildCount' => $selectedChildCount,
+            'selectedCount' => $selectedRequestCount + $selectedChildCount,
         ]);
     }
 }

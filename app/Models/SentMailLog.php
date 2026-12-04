@@ -14,6 +14,8 @@ class SentMailLog extends Model
 
     public const PURPOSE_ACCESS_LINK = 'Lien d\'accès au formulaire';
 
+    public const PURPOSE_ACCESS_LINK_REMINDER = 'Relance du lien d\'accès (demande non enregistrée)';
+
     public const PURPOSE_CORRECTION_REQUEST = 'Demande de correction';
 
     public const PURPOSE_CORRECTION_REMINDER = 'Rappel de demande de correction';

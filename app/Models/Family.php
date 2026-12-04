@@ -85,14 +85,21 @@ class Family extends Model
      */
     public function getConsecutiveYearsCountBefore(Season $season): int
     {
-        $requestYears = $this->giftRequests()
-            ->join('seasons', 'gift_requests.season_id', '=', 'seasons.id')
-            ->where('gift_requests.season_id', '!=', $season->id)
-            ->whereNotIn('gift_requests.status', [
-                GiftRequest::STATUS_REJECTED,
-                GiftRequest::STATUS_REJECTED_FINAL,
-            ])
-            ->pluck('seasons.start_date')
+        $notCounted = [GiftRequest::STATUS_REJECTED, GiftRequest::STATUS_REJECTED_FINAL];
+
+        // Preloaded requests (giftRequests.season) avoid one query per family in lists
+        $startDates = $this->relationLoaded('giftRequests')
+            ? $this->giftRequests
+                ->filter(fn (GiftRequest $request) => $request->season_id !== $season->id
+                    && ! in_array($request->status, $notCounted, true))
+                ->map(fn (GiftRequest $request) => $request->season->start_date)
+            : $this->giftRequests()
+                ->join('seasons', 'gift_requests.season_id', '=', 'seasons.id')
+                ->where('gift_requests.season_id', '!=', $season->id)
+                ->whereNotIn('gift_requests.status', $notCounted)
+                ->pluck('seasons.start_date');
+
+        $requestYears = $startDates
             ->map(fn ($startDate): int => (int) Carbon::parse($startDate)->format('Y'))
             ->unique();
 

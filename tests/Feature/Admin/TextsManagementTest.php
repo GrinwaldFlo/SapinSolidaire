@@ -32,15 +32,79 @@ test('texts page is forbidden for non admins', function () {
         ->assertForbidden();
 });
 
-test('texts page shows every text with its default as placeholder', function () {
+test('texts page shows every text of each tab with its default as placeholder', function () {
     $component = Livewire::test(TextsManagement::class);
 
-    foreach (CustomText::definitions() as $key => $definition) {
-        $component->assertSet("texts.{$key}", '')
-            ->assertSee($definition['label']);
+    foreach (CustomText::groups() as $groupKey => $group) {
+        $component->set('tab', $groupKey)
+            ->assertSee($group['tab'])
+            ->assertSee($group['title']);
+
+        foreach ($group['texts'] as $key => $definition) {
+            $component->assertSet("texts.{$key}", '')
+                ->assertSee($definition['label']);
+        }
     }
 
-    $component->assertSee(CustomText::default(CustomText::MAIL_ACCESS_LINK_INTRO));
+    $component->set('tab', 'mail_access_link')
+        ->assertSee(CustomText::default(CustomText::MAIL_ACCESS_LINK_INTRO));
+});
+
+test('texts page shows only the texts of the current tab, the first one by default', function () {
+    Livewire::test(TextsManagement::class)
+        ->assertSee(CustomText::groups()['home']['title'])
+        ->assertDontSee(CustomText::groups()['mail_rejection']['title'])
+        ->set('tab', 'mail_rejection')
+        ->assertSee(CustomText::groups()['mail_rejection']['title'])
+        ->assertDontSee(CustomText::groups()['home']['title']);
+});
+
+test('an unknown tab shows the first tab', function () {
+    Livewire::withQueryParams(['tab' => 'inconnu'])
+        ->test(TextsManagement::class)
+        ->assertSee(CustomText::groups()['home']['title']);
+});
+
+test('the tab is read from the url', function () {
+    Livewire::withQueryParams(['tab' => 'mail_correction'])
+        ->test(TextsManagement::class)
+        ->assertSet('tab', 'mail_correction')
+        ->assertSee(CustomText::groups()['mail_correction']['title'])
+        ->assertDontSee(CustomText::groups()['home']['title']);
+});
+
+test('texts edited in other tabs are saved together', function () {
+    Livewire::test(TextsManagement::class)
+        ->set('tab', 'form')
+        ->set('texts.'.CustomText::FORM_SUBMITTED, 'Merci !')
+        ->set('tab', 'mail_common')
+        ->set('texts.'.CustomText::MAIL_FOOTER, 'Pied de page')
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertRedirect(route('admin.texts-management', ['tab' => 'mail_common']));
+
+    Setting::clearCache();
+    expect(CustomText::get(CustomText::FORM_SUBMITTED))->toBe('Merci !')
+        ->and(CustomText::stored(CustomText::MAIL_FOOTER))->toBe('Pied de page');
+});
+
+test('a validation error in another tab opens that tab', function () {
+    Livewire::test(TextsManagement::class)
+        ->set('texts.'.CustomText::MAIL_ACCESS_LINK_SUBJECT, str_repeat('a', 256))
+        ->set('tab', 'home')
+        ->call('save')
+        ->assertHasErrors('texts.'.CustomText::MAIL_ACCESS_LINK_SUBJECT)
+        ->assertSet('tab', 'mail_access_link')
+        ->assertSeeHtml('tab-item--error');
+});
+
+test('a validation error keeps the current tab when it holds an error', function () {
+    Livewire::test(TextsManagement::class)
+        ->set('texts.'.CustomText::MAIL_ACCESS_LINK_SUBJECT, str_repeat('a', 256))
+        ->set('texts.'.CustomText::MAIL_CORRECTION_SUBJECT, str_repeat('a', 256))
+        ->set('tab', 'mail_correction')
+        ->call('save')
+        ->assertSet('tab', 'mail_correction');
 });
 
 test('texts page loads stored values, including the moved settings', function () {
@@ -58,7 +122,7 @@ test('admin can save trimmed custom texts', function () {
         ->set('texts.'.CustomText::MAIL_ACCESS_LINK_SUBJECT, 'Votre lien')
         ->call('save')
         ->assertHasNoErrors()
-        ->assertRedirect(route('admin.texts-management'));
+        ->assertRedirect(route('admin.texts-management', ['tab' => 'home']));
 
     Setting::clearCache();
     expect(CustomText::get(CustomText::REGISTRATION_BLOCKED))->toBe("Quota atteint.\nMerci.")

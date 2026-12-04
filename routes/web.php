@@ -2,7 +2,6 @@
 
 use App\Livewire\Admin\AdminActionLogs;
 use App\Livewire\Admin\ChildrenMonitoring;
-use App\Livewire\Admin\CorrectionReminders;
 use App\Livewire\Admin\CssShowcase;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\DevTools;
@@ -15,6 +14,7 @@ use App\Livewire\Admin\GiftReception;
 use App\Livewire\Admin\GiftsManagement;
 use App\Livewire\Admin\LabelGeneration;
 use App\Livewire\Admin\RegistrationFunnelStats;
+use App\Livewire\Admin\Reminders;
 use App\Livewire\Admin\SeasonManagement;
 use App\Livewire\Admin\SendConfirmations;
 use App\Livewire\Admin\SentMailsLog;
@@ -117,7 +117,7 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
     // Admin only routes
     Route::middleware('role:'.Role::ADMIN)->group(function () {
         Route::get('/saisons', SeasonManagement::class)->name('admin.seasons');
-        Route::get('/relances-corrections', CorrectionReminders::class)->name('admin.correction-reminders');
+        Route::get('/relances', Reminders::class)->name('admin.reminders');
         Route::get('/utilisateurs', UserManagement::class)->name('admin.users');
         Route::get('/parametres', SettingsManagement::class)->name('admin.settings');
         Route::get('/parametres-cadeaux', GiftsManagement::class)->name('admin.gifts-management');

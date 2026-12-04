@@ -3,8 +3,13 @@
 namespace App\Livewire\Admin;
 
 use App\Services\CustomText;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
+/**
+ * Customizable texts, one tab per CustomText group. Every tab is saved together.
+ */
 class TextsManagement extends Component
 {
     /**
@@ -13,6 +18,12 @@ class TextsManagement extends Component
      * @var array<string, string>
      */
     public array $texts = [];
+
+    /**
+     * Displayed group (CustomText::groups() key).
+     */
+    #[Url]
+    public string $tab = '';
 
     public function mount(): void
     {
@@ -38,7 +49,13 @@ class TextsManagement extends Component
             ];
         }
 
-        $this->validate($rules);
+        try {
+            $this->validate($rules);
+        } catch (ValidationException $exception) {
+            $this->showFirstErrorTab(array_keys($exception->errors()));
+
+            throw $exception;
+        }
 
         foreach (CustomText::keys() as $key) {
             CustomText::set($key, $this->texts[$key] ?? '');
@@ -46,7 +63,7 @@ class TextsManagement extends Component
 
         session()->flash('message', 'Textes enregistrés avec succès.');
 
-        $this->redirectRoute('admin.texts-management');
+        $this->redirectRoute('admin.texts-management', ['tab' => $this->currentTab()]);
     }
 
     /**
@@ -69,10 +86,59 @@ class TextsManagement extends Component
         }
     }
 
+    /**
+     * Displayed group, the first one when the tab is unknown.
+     */
+    private function currentTab(): string
+    {
+        $groups = CustomText::groups();
+
+        return array_key_exists($this->tab, $groups) ? $this->tab : array_key_first($groups);
+    }
+
+    /**
+     * Open the tab holding the first invalid text, unless the current tab has one.
+     *
+     * @param  array<int, string>  $errorKeys  Error keys such as "texts.{setting key}"
+     */
+    private function showFirstErrorTab(array $errorKeys): void
+    {
+        $errorGroups = $this->groupsOfErrors($errorKeys);
+
+        if ($errorGroups !== [] && ! in_array($this->currentTab(), $errorGroups, true)) {
+            $this->tab = $errorGroups[0];
+        }
+    }
+
+    /**
+     * Groups holding an invalid text, in display order.
+     *
+     * @param  array<int, string>  $errorKeys  Error keys such as "texts.{setting key}"
+     * @return array<int, string>
+     */
+    private function groupsOfErrors(array $errorKeys): array
+    {
+        $groups = [];
+        foreach ($errorKeys as $errorKey) {
+            $group = CustomText::groupOf((string) str($errorKey)->after('texts.'));
+            if ($group !== null) {
+                $groups[$group] = true;
+            }
+        }
+
+        return array_values(array_intersect(array_keys(CustomText::groups()), array_keys($groups)));
+    }
+
     public function render()
     {
+        $groups = CustomText::groups();
+        $currentTab = $this->currentTab();
+
         return view('livewire.admin.texts-management', [
-            'groups' => CustomText::groups(),
+            'tabs' => array_map(static fn (array $group): string => $group['tab'], $groups),
+            'currentTab' => $currentTab,
+            'group' => $groups[$currentTab],
+            'tabsWithErrors' => $this->groupsOfErrors($this->getErrorBag()->keys()),
             'placeholders' => array_map(
                 static fn (string $key): array => CustomText::placeholders($key),
                 array_combine(CustomText::keys(), CustomText::keys())
