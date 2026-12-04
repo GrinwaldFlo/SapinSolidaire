@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Livewire\Admin\Concerns\SendsRejectionEmail;
 use App\Models\Child;
+use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\SentMailLog;
@@ -19,6 +20,7 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 /**
  * Reminders of the active season, one tab per list:
@@ -26,10 +28,11 @@ use Livewire\Component;
  *   their correction request again, with a new 48h access link;
  * - emails that requested an access link without registering a request: the selected ones
  *   receive a reminder with a new 48h access link.
+ * Plus a list of every family (all seasons), filtered on the seasons in which it made a request.
  */
 class Reminders extends Component
 {
-    use SendsRejectionEmail;
+    use SendsRejectionEmail, WithPagination;
 
     public const LIST_REQUESTS = 'requests';
 
@@ -37,7 +40,11 @@ class Reminders extends Component
 
     public const LIST_ACCESS_LINKS = 'access-links';
 
-    public const TABS = [self::LIST_REQUESTS, self::LIST_CHILDREN, self::LIST_ACCESS_LINKS];
+    public const LIST_FAMILIES = 'families';
+
+    public const TABS = [self::LIST_REQUESTS, self::LIST_CHILDREN, self::LIST_ACCESS_LINKS, self::LIST_FAMILIES];
+
+    public const FAMILIES_PER_PAGE = 50;
 
     #[Url]
     public string $tab = self::LIST_REQUESTS;
@@ -58,6 +65,37 @@ class Reminders extends Component
      * @var array<int, string>
      */
     public array $selectedEmails = [];
+
+    /**
+     * Seasons checked in the families tab: only families with a request in every one of them are listed.
+     *
+     * @var array<int, string>
+     */
+    public array $familySeasonIds = [];
+
+    public function updatedFamilySeasonIds(): void
+    {
+        $this->resetPage();
+    }
+
+    /**
+     * Every season, most recent first (filters of the families tab).
+     */
+    #[Computed]
+    public function seasons(): Collection
+    {
+        return Season::orderByDesc('start_date')->get();
+    }
+
+    /**
+     * Families having a request in every checked season (every family when none is checked).
+     */
+    protected function familiesQuery(): Builder
+    {
+        return Family::withRequestInEverySeason($this->familySeasonIds)
+            ->orderBy('last_name')
+            ->orderBy('first_name');
+    }
 
     /**
      * Active season, read again on every request (deadline or active season may change while the page is open).
@@ -337,6 +375,9 @@ class Reminders extends Component
 
     public function render()
     {
+        $currentTab = in_array($this->tab, self::TABS, true) ? $this->tab : self::LIST_REQUESTS;
+        $familyCount = $this->familiesQuery()->count();
+
         $requests = $this->activeSeason ? $this->rejectedRequests() : new Collection;
         $children = $this->activeSeason ? $this->rejectedChildren() : new Collection;
 
@@ -351,8 +392,10 @@ class Reminders extends Component
                 self::LIST_REQUESTS => "Familles refusées ({$requests->count()})",
                 self::LIST_CHILDREN => "Enfants refusés ({$children->count()})",
                 self::LIST_ACCESS_LINKS => "Liens demandés non utilisés ({$accessLinks->count()})",
+                self::LIST_FAMILIES => "Familles par saison ({$familyCount})",
             ],
-            'currentTab' => in_array($this->tab, self::TABS, true) ? $this->tab : self::LIST_REQUESTS,
+            'currentTab' => $currentTab,
+            'families' => $currentTab === self::LIST_FAMILIES ? $this->familiesQuery()->paginate(self::FAMILIES_PER_PAGE) : null,
             'requests' => $requests,
             'children' => $children,
             'accessLinks' => $accessLinks,
