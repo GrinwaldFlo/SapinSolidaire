@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    System tests (tests/Browser/System, Playwright) run against the local development database.
+    Do not run this file directly: use "php artisan system-test:run", which prepares
+    the database (snapshot, test admin), runs these tests, cleans up and writes the report.
+    APP_ENV and the database come from .env: the tests refuse to run unless APP_ENV=local.
+-->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache/system"
+>
+    <testsuites>
+        <testsuite name="System">
+            <directory>tests/Browser/System</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- Emails are written to storage/app/system-tests/mails instead of being sent -->
+        <env name="MAIL_MAILER" value="file" force="true"/>
+        <!-- Never copy test emails to the real IMAP mailbox -->
+        <env name="MAIL_IMAP_COPY_ENABLED" value="false" force="true"/>
+        <!-- Queued jobs go to a dedicated queue, ignored by a running "queue:listen" -->
+        <env name="QUEUE_CONNECTION" value="database" force="true"/>
+        <env name="DB_QUEUE" value="system-tests" force="true"/>
+        <env name="SESSION_DRIVER" value="file" force="true"/>
+        <env name="SESSION_SECURE_COOKIE" value="false" force="true"/>
+        <env name="BCRYPT_ROUNDS" value="4" force="true"/>
+    </php>
+</phpunit>

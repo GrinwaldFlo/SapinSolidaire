@@ -125,49 +125,35 @@ L'équipe Sapin Solidaire
 
 ---
 
-### 4. Confirmation de réception du cadeau
+### 4. Demande complète (impression des cartes)
 
-**Déclencheur** : Un organisateur envoie les confirmations aux familles dont les cadeaux ont été reçus
+**Déclencheur** : L'organisateur génère le PDF des cartes ; toutes les cartes de la famille sont imprimées
 
-**Destinataire** : La famille
+**Destinataire** : La famille (un seul e-mail par famille, jamais renvoyé, même en cas de réimpression)
 
-**Objet** : Bonne nouvelle ! Le cadeau de {prénom_enfant} est arrivé - Sapin Solidaire
+**Objet** : Votre demande est complète - {site}
 
-**Contenu** :
-
-```
-Bonjour,
-
-Nous avons le plaisir de vous informer que le cadeau pour {prénom_enfant} est arrivé !
-
-Détails :
-- Prénom : {prénom_enfant}
-- Cadeau : {cadeau_demandé}
-- Code de retrait : {code_4_lettres}
-
-Vous pouvez venir chercher le cadeau à partir du {date_retrait} à l'adresse suivante :
-
-{adresse_retrait}
-
-Merci de vous munir de ce code lors du retrait.
-
-À bientôt !
-
-Cordialement,
-L'équipe Sapin Solidaire
-```
-
-**Variables** :
-- `{prénom_enfant}` : Prénom de l'enfant
-- `{cadeau_demandé}` : Le cadeau demandé pour l'enfant
-- `{code_4_lettres}` : Code unique à 4 lettres majuscules
-- `{date_retrait}` : Date à partir de laquelle le cadeau peut être retiré (depuis la saison)
-- `{adresse_retrait}` : Adresse de retrait (depuis la saison)
+**Contenu** : nom de la famille, liste des enfants concernés, texte personnalisable, coordonnées du responsable de la saison
 
 **Notes** :
-- Envoyé en lot pour tous les enfants avec statut "Reçu"
+- La date d'envoi est enregistrée dans `gift_requests.request_complete_email_sent_at`
+
+---
+
+### 5. Cadeaux prêts (confirmation de réception et créneau)
+
+**Déclencheur** : Un organisateur envoie les confirmations aux familles dont les cadeaux ont été reçus (page `/admin/confirmations`)
+
+**Destinataire** : La famille (un seul e-mail par famille, et non par enfant)
+
+**Objet** : Les cadeaux sont prêts ! - {site}
+
+**Contenu** : nom de la famille, date et heure du créneau de retrait attribué, adresse de retrait (avec lien de carte et d'agenda), rappels (pièce d'identité, grand sac), coordonnées du responsable (nom, téléphone, e-mail)
+
+**Notes** :
+- Les créneaux sont attribués automatiquement selon les plages horaires, la durée d'un créneau et la limite de familles par créneau de la saison
 - La date d'envoi est enregistrée dans `children.confirmation_email_sent_at`
-- Un e-mail est envoyé par enfant (une famille avec plusieurs enfants reçoit plusieurs e-mails)
+- Les codes des enfants sont des numéros (préfixe + numéro de famille + « / » + numéro de l'enfant), attribués à l'impression des cartes
 
 ---
 
@@ -178,7 +164,8 @@ L'équipe Sapin Solidaire
 | Lien d'accès | Saisie e-mail famille | - |
 | Demande de correction | Refus par validateur | `rejected` |
 | Refus définitif | Refus définitif par validateur | `rejected_final` |
-| Confirmation réception | Envoi par organisateur | `received` |
+| Demande complète | Impression des cartes (une fois par famille) | `printed` |
+| Cadeaux prêts | Envoi par organisateur (une fois par famille) | `received` |
 
 ---
 

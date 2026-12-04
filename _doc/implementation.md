@@ -36,7 +36,7 @@ Elle est composée de deux parties distinctes :
 
 L'application disposera d'une interface de configuration accessible par les administrateurs pour gérer les paramètres suivants :
 - Nombre maximum d'années consécutives de demande de cadeaux (défaut : 3)
-- Liste des codes postaux autorisés (format : liste séparée par des virgules)
+- Liste des communes autorisées (format : liste séparée par des virgules, noms vérifiés avec l'API de la Poste)
 - Texte d'introduction (affiché aux familles)
 - Limite de débit pour l'envoi d'e-mails de demande initial (défaut : 1 e-mail par 5 secondes, configurable via `.env`)
 
@@ -65,7 +65,7 @@ L'application disposera d'une interface de configuration accessible par les admi
 5. La famille clique sur le lien reçu et accède au formulaire de demande. Le token est validé
 6. **Vérification des conditions d'éligibilité** : Les conditions suivantes s'affichent une à une et doivent être acceptées
    - La famille ne peut pas demander des cadeaux plus de N années consécutives (N est configurable, défaut : 3)
-   - La famille doit habiter dans les codes postaux autorisés
+   - La famille doit habiter dans l'une des communes autorisées
 7. Une fois les conditions acceptées, le formulaire principal s'affiche
 - L'adresse e-mail est affichée mais non modifiable
 - Si l'e-mail existe dans la base de données, les informations de base sont préremplies et restent modifiables
@@ -77,11 +77,11 @@ L'application disposera d'une interface de configuration accessible par les admi
 8. La famille complète les informations de base : Nom, Prénom, Adresse, Code postal, Ville, Téléphone
 9. La famille indique le nombre d'enfants qui doivent recevoir un cadeau
 10. Pour chaque enfant, les informations suivantes sont demandées :
-    - Année de naissance
-    - Taille (en cm)
     - Prénom
+    - Genre
+    - Année de naissance
     - Cadeau souhaité (liste prédéfinie avec autocomplétion, ou saisie libre)
-    - Pointure (si des chaussures sont demandées, ce champ s'affiche automatiquement)
+    - Taille (en cm) et pointure : demandées uniquement pour certains cadeaux (mots-clés configurables, par exemple vélo pour la taille, chaussures pour la pointure) ; le champ s'affiche alors automatiquement et devient obligatoire
 
 ### Validation et sauvegarde
 
@@ -100,7 +100,7 @@ L'application disposera d'une interface de configuration accessible par les admi
     - **Réinitialisation du statut** : Lorsqu'une famille modifie sa demande ou les informations d'un enfant, le statut concerné revient automatiquement à "À valider"
       - Après la date limite de modification, une famille peut consulter sa demande mais ne peut plus la modifier (message explicatif affiché)
     - **Statut initial** : "À valider" (pour les informations familiales et chaque enfant)
-    - **Code unique** : Un code de 4 lettres majuscules unique est généré aléatoirement pour chaque demande d'enfant
+    - **Numéro et code** : aucun code n'est attribué à l'enregistrement ; le numéro de famille et le code de chaque enfant sont attribués à l'impression des cartes (voir « Génération des étiquettes »)
 
 ## Workflow personnel (staff)
 
@@ -134,9 +134,10 @@ Une page dédiée "Gestion des cadeaux" permet de gérer:
 
 **Rôles disponibles**
 - **Visiteur** : Aucune permission (rôle par défaut pour les nouvelles inscriptions)
-- **Validateur** : Peut valider les demandes familiales et les demandes d'enfants
-- **Organisateur** : Peut imprimer les étiquettes, valider les cadeaux reçus et gérer les listes
-- **Accueil** : Peut enregistrer la remise des cadeaux
+- **Validateur de familles** : Peut valider les familles (page de validation des familles)
+- **Validateur** : Peut valider les familles et les cadeaux des enfants
+- **Organisateur** : Poste à responsabilité : imprime les étiquettes, suit les enfants, envoie les confirmations et a la vue des familles
+- **Accueil** : Enregistre la réception des cadeaux et leur remise aux familles
 - **Admin** : Accès complet, gestion des saisons et des rôles
 
 **Attribution des rôles**
@@ -177,19 +178,20 @@ L'interface permet de créer et modifier les saisons.
 **Archivage des données**
 - Les données de toutes les saisons (familles, enfants, demandes) sont conservées indéfiniment pour les statistiques et le suivi
 
-### Validation des demandes familiales
+### Validation des demandes
 
-**Accessible par** : Validateur
+La validation se fait en deux processus séparés, sur deux pages :
 
-**Page : `/admin/validation`**
+1. **Validation des familles** (`/admin/validation-familles`, validateur de familles, validateur ou admin) : la famille (coordonnées, justificatif de domicile, doublons potentiels) est validée, renvoyée en correction ou refusée définitivement.
+2. **Validation des cadeaux** (`/admin/validation`, validateur ou admin) : seules les familles déjà validées apparaissent ; chaque enfant en attente est validé, renvoyé en correction ou refusé. Les commentaires des enfants sont réunis dans un seul e-mail de correction.
 
-L'interface affiche :
-- Un résumé du nombre de familles et d'enfants en attente de validation
-- La prochaine famille avec tous ses enfants associés à valider
+Chaque page affiche :
+- Le nombre de familles (et d'enfants) en attente
+- La prochaine famille à traiter
 - La date du dernier changement de statut est enregistrée pour chaque action
-- Une fois l'action effectuée, affiche la prochaine famille à valider
+- Une fois l'action effectuée, affiche la famille suivante
 
-**Actions disponibles pour la famille et chaque enfant**
+**Actions disponibles (pour la famille sur la première page, pour chaque enfant sur la seconde)**
 
 #### Valider
 - Change le statut à **Validé**
@@ -216,25 +218,31 @@ L'interface génère un PDF multi-page contenant les étiquettes de cadeaux.
 - Les enfants sont triés par date de validation
 
 **Contenu de chaque étiquette**
-- Prénom de l'enfant
+- Prénom de l'enfant (masqué si la demande est anonyme)
 - Cadeau demandé
-- Taille
-- Code unique à 4 lettres majuscules
+- Taille et pointure (si applicable)
+- Code de l'enfant
 - Âge de l'enfant
-- Pointure (si applicable)
 
-**Changement de statut**
+**Numéros et codes**
+- Les numéros sont des compteurs, pas des codes aléatoires : à l'impression, la famille reçoit le prochain numéro disponible de la saison, et chaque enfant le prochain numéro disponible dans sa famille
+- Code de l'enfant : préfixe + numéro de famille complété de zéros + « / » + numéro de l'enfant (par exemple `Y0012/2`)
+- Un numéro attribué ne change plus : une réimpression garde le même code
+
+**Changement de statut et e-mail**
 - Une fois le PDF généré, le statut de l'enfant change de **Validé** à **Imprimé**
+- Un seul e-mail « demande complète » est envoyé par famille, lorsque toutes ses cartes sont imprimées
 
 ### Validation de la réception des cadeaux
 
-**Accessible par** : Accueil
+**Accessible par** : Accueil, Admin
 
 L'interface permet de confirmer qu'un cadeau a été reçu.
 
 **Affichage**
-- Liste des enfants avec le statut **Imprimé**
-- Affiche le prénom et le code unique à 4 lettres
+- Il faut saisir le numéro de famille exact (clavier numérique sur mobile) : aucune liste complète n'est affichée et la recherche est exacte (saisir « 1 » n'affiche pas les familles 10 à 19)
+- Liste des enfants de cette famille avec le statut **Imprimé**
+- Affiche le prénom et le code de l'enfant
 - Clic possible sur chaque enfant pour voir tous les détails du cadeau et ses informations
 - **Important** : Les données personnelles de la famille ne sont pas affichées
 
@@ -243,18 +251,17 @@ L'interface permet de confirmer qu'un cadeau a été reçu.
 
 ### Remise des cadeaux
 
-**Accessible par** : Accueil
+**Accessible par** : Accueil, Admin
 
-Cette interface permet d'enregistrer la remise effective des cadeaux aux enfants.
+Cette interface permet d'enregistrer la remise effective des cadeaux aux familles.
 
 **Affichage**
-- Liste des enfants avec le statut **Reçu**
-- Tri alphabétique par prénom
-- Affichage : Prénom, Âge, Nom de famille
+- Recherche de la famille par son nom de famille
+- Liste des familles ayant des cadeaux au statut **Reçu**
+- Pour la famille choisie : prénom, code, année de naissance et cadeau de chaque enfant
 
 **Action**
-- Clic sur une ligne pour afficher le détail de l'enfant
-- Clic pour valider la réception du cadeau
+- Bouton « Remis » par enfant, ou « Tout remettre » (avec confirmation)
 - Le statut change de **Reçu** à **Donné**
 
 ### Suivi des enfants

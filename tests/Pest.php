@@ -15,6 +15,13 @@ pest()->extend(Tests\TestCase::class)
     ->use(Illuminate\Foundation\Testing\RefreshDatabase::class)
     ->in('Feature');
 
+// System tests (tests/Browser/System): real browser on the local development database, never refreshed (phpunit.system.xml)
+pest()->extend(Tests\Browser\System\Support\SystemTestCase::class)
+    ->in('Browser');
+
+// A missing element fails the step after 20 seconds instead of waiting forever
+pest()->browser()->timeout(20000);
+
 /*
 |--------------------------------------------------------------------------
 | Expectations
