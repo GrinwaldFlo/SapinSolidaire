@@ -19,7 +19,7 @@ class AccessLinkRequestGuard
 {
     public const FLOOD_BLOCK_KEY = 'access-link:flood-block';
 
-    private const FLOOD_COUNTER_KEY = 'access-link:flood-counter';
+    public const FLOOD_COUNTER_KEY = 'access-link:flood-counter';
 
     /**
      * Count the request when it is allowed.

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Http\Middleware\CheckAnyRole;
 use App\Http\Middleware\CheckRole;
+use App\Mail\Transport\FileTransport;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -35,6 +37,20 @@ class AppServiceProvider extends ServiceProvider
         $this->configureBladeDirectives();
         $this->configureLivewire();
         $this->configureTrustedProxies();
+        $this->configureFileMailer();
+    }
+
+    /**
+     * "file" mailer (MAIL_MAILER=file): emails written to a folder for the system tests.
+     * Never available in production, where emails must really be sent.
+     */
+    protected function configureFileMailer(): void
+    {
+        if (app()->isProduction()) {
+            return;
+        }
+
+        Mail::extend('file', fn (array $config): FileTransport => new FileTransport($config['path']));
     }
 
     protected function configureLivewire(): void

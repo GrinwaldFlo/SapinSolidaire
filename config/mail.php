@@ -79,6 +79,13 @@ return [
             'transport' => 'array',
         ],
 
+        // Local only: every email is written to a folder (.eml + .json) instead of being sent.
+        // Used by the system tests, refused in production (App\Mail\Transport\FileTransport).
+        'file' => [
+            'transport' => 'file',
+            'path' => env('MAIL_FILE_PATH', storage_path('app/system-tests/mails')),
+        ],
+
         'failover' => [
             'transport' => 'failover',
             'mailers' => [
