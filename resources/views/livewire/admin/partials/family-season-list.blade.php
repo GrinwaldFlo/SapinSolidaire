@@ -1,4 +1,4 @@
-{{-- Families tab of the Reminders page ($families: paginated families with a request in every checked season) --}}
+{{-- Families tab of the Reminders page ($families: families with a request in every checked season) --}}
 <div class="notice-info">
     <p class="notice-text">Liste de toutes les familles. Cochez une ou plusieurs saisons pour n'afficher que les familles ayant fait une demande (quel que soit son statut) pour chacune des saisons cochées.</p>
 </div>
@@ -42,6 +42,4 @@
             </tbody>
         </table>
     </div>
-
-    {{ $families->links() }}
 </section>

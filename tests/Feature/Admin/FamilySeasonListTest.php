@@ -80,16 +80,14 @@ test('the families tab works without an active season', function () {
         ->assertSee('Aucune saison n\'est actuellement active', false);
 });
 
-test('the family list is paginated and the page resets when the filter changes', function () {
-    foreach (range(1, Reminders::FAMILIES_PER_PAGE) as $i) {
+test('the family list shows every family on a single page', function () {
+    foreach (range(1, 60) as $i) {
         ($this->makeFamily)('Zz'.str_pad((string) $i, 3, '0', STR_PAD_LEFT), [$this->season2026]);
     }
 
     Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('tab', Reminders::LIST_FAMILIES)
-        ->assertDontSee('zz050@example.com')
-        ->call('nextPage')
-        ->assertSee('zz050@example.com')
-        ->set('familySeasonIds', [$this->season2024->id])
+        ->assertSee('zz001@example.com')
+        ->assertSee('zz060@example.com')
         ->assertSee('ancienne@example.com');
 });
