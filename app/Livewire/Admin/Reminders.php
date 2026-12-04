@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
-use Livewire\WithPagination;
 
 /**
  * Reminders of the active season, one tab per list:
@@ -32,7 +31,7 @@ use Livewire\WithPagination;
  */
 class Reminders extends Component
 {
-    use SendsRejectionEmail, WithPagination;
+    use SendsRejectionEmail;
 
     public const LIST_REQUESTS = 'requests';
 
@@ -43,8 +42,6 @@ class Reminders extends Component
     public const LIST_FAMILIES = 'families';
 
     public const TABS = [self::LIST_REQUESTS, self::LIST_CHILDREN, self::LIST_ACCESS_LINKS, self::LIST_FAMILIES];
-
-    public const FAMILIES_PER_PAGE = 50;
 
     #[Url]
     public string $tab = self::LIST_REQUESTS;
@@ -72,11 +69,6 @@ class Reminders extends Component
      * @var array<int, string>
      */
     public array $familySeasonIds = [];
-
-    public function updatedFamilySeasonIds(): void
-    {
-        $this->resetPage();
-    }
 
     /**
      * Every season, most recent first (filters of the families tab).
@@ -395,7 +387,7 @@ class Reminders extends Component
                 self::LIST_FAMILIES => "Familles par saison ({$familyCount})",
             ],
             'currentTab' => $currentTab,
-            'families' => $currentTab === self::LIST_FAMILIES ? $this->familiesQuery()->paginate(self::FAMILIES_PER_PAGE) : null,
+            'families' => $currentTab === self::LIST_FAMILIES ? $this->familiesQuery()->get() : null,
             'requests' => $requests,
             'children' => $children,
             'accessLinks' => $accessLinks,
