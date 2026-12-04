@@ -125,7 +125,8 @@ class GiftRequestForm extends Component
 
     public ?GiftRequest $giftRequest = null;
 
-    // Settings
+    // Settings (0: consecutive years limit disabled, the condition is not shown)
+    #[Locked]
     public int $maxConsecutiveYears = 3;
 
     public int $maxChildAge = 12;
@@ -180,6 +181,8 @@ class GiftRequestForm extends Component
             $this->pickupConditionDateText = $this->buildPickupConditionDateText();
 
             $this->maxConsecutiveYears = Setting::getMaxConsecutiveYears();
+            // Disabled limit: nothing to accept, the step is skipped
+            $this->consecutiveYearsAccepted = ! Setting::isConsecutiveYearsLimitEnabled();
             $this->maxChildAge = Setting::getMaxChildAge();
             $this->allowedCities = Setting::getAllowedCities();
             $this->giftSuggestions = Setting::getGiftSuggestions();

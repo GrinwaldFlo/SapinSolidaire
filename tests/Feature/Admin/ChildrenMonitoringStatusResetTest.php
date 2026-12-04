@@ -151,3 +151,108 @@ test('organizer cannot reset a refused child', function () {
 
     expect($this->child->fresh()->status)->toBe(Child::STATUS_REJECTED);
 });
+
+test('admin sees the revert pen on received and given children of the current season', function (string $status, string $previousLabel) {
+    $this->child->update(['status' => $status]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->assertSeeHtml('wire:click="revertDistributionStatus(\''.$this->child->id.'\')"')
+        ->assertSeeHtml('Remettre au statut « '.$previousLabel.' »');
+})->with([
+    [Child::STATUS_RECEIVED, 'Imprimé'],
+    [Child::STATUS_GIVEN, 'Reçu'],
+]);
+
+test('no revert pen on children with another status', function (string $status) {
+    $this->child->update(['status' => $status]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->assertDontSeeHtml('revertDistributionStatus');
+})->with([
+    Child::STATUS_PENDING,
+    Child::STATUS_VALIDATED,
+    Child::STATUS_REJECTED,
+    Child::STATUS_PRINTED,
+]);
+
+test('organizer does not see the revert pen', function () {
+    $this->child->update(['status' => Child::STATUS_GIVEN]);
+    $this->actingAs($this->organizer);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->assertDontSeeHtml('revertDistributionStatus');
+});
+
+test('no revert pen on a past season', function () {
+    createMonitoringChild($this->pastSeason, Child::STATUS_GIVEN, 'past@example.com');
+    $this->actingAs($this->admin);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->set('selectedSeasonId', $this->pastSeason->id)
+        ->assertDontSeeHtml('revertDistributionStatus');
+});
+
+test('admin steps a child back one distribution status and the action is logged', function (string $status, string $expected, string $description) {
+    $this->child->update(['status' => $status]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->call('revertDistributionStatus', $this->child->id);
+
+    $child = $this->child->fresh();
+
+    expect($child->status)->toBe($expected)
+        ->and($child->status_changed_at)->not->toBeNull();
+
+    $log = AdminActionLog::where('action_type', AdminActionLog::ACTION_CHILD_STATUS_REVERTED)->sole();
+
+    expect($log->user_id)->toBe($this->admin->id)
+        ->and($log->child_id)->toBe($this->child->id)
+        ->and($log->gift_request_id)->toBe($this->child->gift_request_id)
+        ->and($log->description)->toBe($description)
+        ->and($log->action_label)->toBe('Retour arrière statut enfant');
+})->with([
+    [Child::STATUS_RECEIVED, Child::STATUS_PRINTED, 'Statut enfant remis de « Reçu » à « Imprimé » : Lia, famille Rossi'],
+    [Child::STATUS_GIVEN, Child::STATUS_RECEIVED, 'Statut enfant remis de « Donné » à « Reçu » : Lia, famille Rossi'],
+]);
+
+test('revert ignores children that are not received or given', function (string $status) {
+    $this->child->update(['status' => $status]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->call('revertDistributionStatus', $this->child->id);
+
+    expect($this->child->fresh()->status)->toBe($status)
+        ->and(AdminActionLog::count())->toBe(0);
+})->with([
+    Child::STATUS_PENDING,
+    Child::STATUS_VALIDATED,
+    Child::STATUS_REJECTED,
+    Child::STATUS_REJECTED_FINAL,
+    Child::STATUS_PRINTED,
+]);
+
+test('revert ignores children of another season', function () {
+    $pastChild = createMonitoringChild($this->pastSeason, Child::STATUS_GIVEN, 'past@example.com');
+    $this->actingAs($this->admin);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->call('revertDistributionStatus', $pastChild->id);
+
+    expect($pastChild->fresh()->status)->toBe(Child::STATUS_GIVEN)
+        ->and(AdminActionLog::count())->toBe(0);
+});
+
+test('organizer cannot revert a distribution status', function () {
+    $this->child->update(['status' => Child::STATUS_RECEIVED]);
+    $this->actingAs($this->organizer);
+
+    Livewire::test(ChildrenMonitoring::class)
+        ->call('revertDistributionStatus', $this->child->id)
+        ->assertForbidden();
+
+    expect($this->child->fresh()->status)->toBe(Child::STATUS_RECEIVED);
+});

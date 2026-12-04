@@ -40,12 +40,17 @@
 
             <div>
                 <label class="field-label">Nombre maximal d'années consécutives *</label>
-                <input type="number" wire:model.live="maxConsecutiveYears" min="2" max="10" class="field-input">
+                <input type="number" wire:model.live="maxConsecutiveYears" min="0" max="10" class="field-input">
                 @error('maxConsecutiveYears') <p class="field-error">{{ $message }}</p> @enderror
-                @php $consecutivesYears = range(date('Y') - $maxConsecutiveYears + 1, date('Y') - 1); @endphp
-                <p class="mt-1 text-sm text-muted">
-                    — "Si j'ai demandé un cadeau en {{ implode(' et en ', $consecutivesYears) }}, je ne peux pas faire de demande cette année."
-                </p>
+                @if($maxConsecutiveYears === 0)
+                    <p class="field-help">— Limite désactivée : la condition n'est pas demandée aux familles et aucune famille n'est bloquée.</p>
+                @elseif($maxConsecutiveYears >= 2)
+                    @php $consecutivesYears = range(date('Y') - $maxConsecutiveYears + 1, date('Y') - 1); @endphp
+                    <p class="field-help">
+                        — "Si j'ai demandé un cadeau en {{ implode(' et en ', $consecutivesYears) }}, je ne peux pas faire de demande cette année."
+                    </p>
+                @endif
+                <p class="field-help">Saisissez 0 pour désactiver la limite.</p>
             </div>
 
             <div>

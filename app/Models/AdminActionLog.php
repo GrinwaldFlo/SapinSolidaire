@@ -25,6 +25,8 @@ class AdminActionLog extends Model
 
     public const ACTION_CHILD_STATUS_RESET = 'child_status_reset';
 
+    public const ACTION_CHILD_STATUS_REVERTED = 'child_status_reverted';
+
     /**
      * Human readable labels of the action types.
      *
@@ -40,6 +42,7 @@ class AdminActionLog extends Model
             self::ACTION_EMAIL_SENT => 'Envoi e-mail',
             self::ACTION_GIFT_UPDATED => 'Modification cadeau',
             self::ACTION_CHILD_STATUS_RESET => 'Réinitialisation statut enfant',
+            self::ACTION_CHILD_STATUS_REVERTED => 'Retour arrière statut enfant',
         ];
     }
 

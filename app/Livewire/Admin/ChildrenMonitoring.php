@@ -163,37 +163,89 @@ class ChildrenMonitoring extends Component
     {
         $this->ensureAdmin();
 
+        $child = $this->updateActiveSeasonChild(
+            $childId,
+            [Child::STATUS_REJECTED],
+            fn (Child $child) => $child->resetToPending()
+        );
+
+        if ($child) {
+            $this->logChildStatusChange(
+                $child,
+                AdminActionLog::ACTION_CHILD_STATUS_RESET,
+                'Statut enfant remis à valider'
+            );
+        }
+    }
+
+    /**
+     * Undo the last distribution step of a child of the current season:
+     * received -> printed, given -> received.
+     */
+    public function revertDistributionStatus(string $childId): void
+    {
+        $this->ensureAdmin();
+
+        $previousLabel = null;
+
+        $child = $this->updateActiveSeasonChild(
+            $childId,
+            array_keys(Child::REVERTIBLE_DISTRIBUTION_STATUSES),
+            function (Child $child) use (&$previousLabel) {
+                $previousLabel = $child->status_label;
+                $child->setStatus($child->previousDistributionStatus());
+            }
+        );
+
+        if ($child) {
+            $this->logChildStatusChange(
+                $child,
+                AdminActionLog::ACTION_CHILD_STATUS_REVERTED,
+                'Statut enfant remis de « '.$previousLabel.' » à « '.$child->status_label.' »'
+            );
+        }
+    }
+
+    /**
+     * Apply a status change to a child of the active season, under a row lock,
+     * only while it still has one of the given statuses.
+     *
+     * @param  array<int, string>  $statuses
+     * @param  callable(Child): void  $apply
+     */
+    private function updateActiveSeasonChild(string $childId, array $statuses, callable $apply): ?Child
+    {
         $activeSeasonId = Season::getActive()?->id;
 
         if (! $activeSeasonId) {
-            return;
+            return null;
         }
 
-        $child = DB::transaction(function () use ($childId, $activeSeasonId) {
+        return DB::transaction(function () use ($childId, $statuses, $activeSeasonId, $apply) {
             $child = Child::whereKey($childId)
-                ->where('status', Child::STATUS_REJECTED)
+                ->whereIn('status', $statuses)
                 ->whereHas('giftRequest', fn ($q) => $q->where('season_id', $activeSeasonId))
                 ->lockForUpdate()
                 ->first();
 
-            $child?->resetToPending();
+            if ($child) {
+                $apply($child);
+            }
 
             return $child;
         });
+    }
 
-        if (! $child) {
-            return;
-        }
-
+    /**
+     * Log a child status change as « $summary : first name, famille last name ».
+     */
+    private function logChildStatusChange(Child $child, string $actionType, string $summary): void
+    {
         $family = $child->giftRequest?->family;
 
         AdminActionLog::record(
-            AdminActionLog::ACTION_CHILD_STATUS_RESET,
-            sprintf(
-                'Statut enfant remis à valider : %s%s',
-                $child->first_name,
-                $family ? ', famille '.$family->last_name : ''
-            ),
+            $actionType,
+            $summary.' : '.$child->first_name.($family ? ', famille '.$family->last_name : ''),
             $family?->id,
             $child->gift_request_id,
             $child->id,
@@ -291,13 +343,14 @@ class ChildrenMonitoring extends Component
         }
 
         $isAdmin = (bool) auth()->user()?->isAdmin();
+        $canChangeStatus = $isAdmin
+            && $this->selectedSeasonId !== null
+            && $this->selectedSeasonId === Season::getActive()?->id;
 
         return view('livewire.admin.children-monitoring', [
             'children' => $children,
             'canEditGift' => $isAdmin,
-            'canResetRejected' => $isAdmin
-                && $this->selectedSeasonId !== null
-                && $this->selectedSeasonId === Season::getActive()?->id,
+            'canChangeStatus' => $canChangeStatus,
             'statuses' => Child::statusLabels(),
         ]);
     }
