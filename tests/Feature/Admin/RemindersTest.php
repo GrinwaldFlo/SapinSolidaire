@@ -123,7 +123,7 @@ test('the selection of both correction tabs is sent in one email per family', fu
         ->set('selectedRequestIds', [$request->id])
         ->set('tab', Reminders::LIST_CHILDREN)
         ->set('selectedChildIds', [$child->id])
-        ->assertSee('2 ligne(s) sélectionnée(s)')
+        ->assertSee('Sélection : 1 famille(s), 1 enfant(s)')
         ->call('sendReminders');
 
     Mail::assertQueuedCount(1);

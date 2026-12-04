@@ -12,7 +12,8 @@ Le rappel renvoie le même message de demande de correction avec un nouveau lien
 @endif
 
 <div class="selection-bar">
-    <span class="text-muted">{{ $selectedCount }} ligne(s) sélectionnée(s)</span>
+    {{-- Both tabs are sent together: the lines checked on the hidden tab are counted too --}}
+    <span class="text-muted">Sélection : {{ $selectedRequestCount }} famille(s), {{ $selectedChildCount }} enfant(s)</span>
     <button
         type="button"
         class="btn-confirm"

@@ -2,7 +2,7 @@
 <div class="notice-info">
     <p class="notice-text">Adresses e-mail ayant demandé un lien d'accès depuis le début de la saison, sans avoir enregistré de demande (familles exclues ou ayant atteint la limite d'années consécutives non listées).
 La relance envoie un nouveau lien valable 48h (texte modifiable dans Textes : « E-mail : relance du lien d'accès »).
-« Lien ouvert » n'est connu que pendant la validité du dernier lien (48h) : au-delà, il est « Inconnu ». Une adresse dont le lien est ouvert est en train de remplir le formulaire et ne peut pas être relancée.</p>
+« Lien ouvert » n'est connu que pendant la validité du dernier lien (48h) : au-delà, il est « Inconnu ». Une adresse dont le lien est ouvert est en train de remplir le formulaire et ne peut pas être relancée, ni une adresse relancée il y a moins de {{ \App\Services\UnusedAccessLink::RECENT_REMINDER_MINUTES }} minutes.</p>
 </div>
 
 @if($this->accessLinkBlockedMessage)
@@ -48,7 +48,7 @@ La relance envoie un nouveau lien valable 48h (texte modifiable dans Textes : «
                     <tr wire:key="reminder-link-{{ md5($link->email) }}">
                         <td class="table-cell-checkbox">
                             <input type="checkbox" class="checkbox-input" value="{{ $link->email }}" wire:model.live="selectedEmails"
-                                @disabled(! $link->canBeReminded()) @if(! $link->canBeReminded()) title="Lien ouvert : la famille remplit le formulaire" @endif>
+                                @disabled(! $link->canBeReminded()) @if(! $link->canBeReminded()) title="{{ $link->reminderBlockedReason() }}" @endif>
                         </td>
                         <td class="table-cell">
                             <x-admin.contact.email :email="$link->email" />

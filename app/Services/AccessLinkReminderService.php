@@ -11,6 +11,7 @@ use App\Models\SentMailLog;
 use App\Models\Setting;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +23,11 @@ use Illuminate\Support\Facades\DB;
  */
 class AccessLinkReminderService
 {
+    /**
+     * Seconds a send waits for another send of the same season to finish.
+     */
+    private const SEND_LOCK_WAIT_SECONDS = 10;
+
     /**
      * Emails to remind, oldest link request first. Families excluded or at the consecutive
      * years limit are left out: they could not register.
@@ -43,7 +49,11 @@ class AccessLinkReminderService
         $reminders = $this->sentMailsQuery($season, SentMailLog::PURPOSE_ACCESS_LINK_REMINDER, $keys)
             ->selectRaw('MAX(created_at) as last_reminder_at')
             ->pluck('last_reminder_at', 'email_key');
-        $tokens = EmailToken::whereIn(DB::raw('LOWER(email)'), $keys)->get()
+        // Expired tokens (not deleted yet) no longer tell anything; the latest token wins
+        $tokens = EmailToken::whereIn(DB::raw('LOWER(email)'), $keys)
+            ->where('expires_at', '>', now())
+            ->orderBy('created_at')
+            ->get()
             ->keyBy(fn (EmailToken $token) => UnusedAccessLink::key($token->email));
         $maxConsecutiveYears = Setting::getMaxConsecutiveYears();
 
@@ -56,7 +66,8 @@ class AccessLinkReminderService
                     || $family->hasReachedConsecutiveYearsLimit($season, $maxConsecutiveYears));
             })
             ->map(fn ($request) => new UnusedAccessLink(
-                email: $request->email,
+                // A known family is reached at its stored address (the form finds it by exact email)
+                email: $families->get($request->email_key)?->email ?? $request->email,
                 family: $families->get($request->email_key),
                 requestCount: (int) $request->request_count,
                 lastRequestedAt: Carbon::parse($request->last_requested_at),
@@ -75,8 +86,20 @@ class AccessLinkReminderService
      */
     public function send(Season $season, array $emails): int
     {
+        // Two admins sending at the same time would remind the same emails twice: one send at a time,
+        // the second one sees the reminders of the first (recently reminded emails are skipped)
+        return Cache::lock("access-link-reminders:{$season->id}", 60)
+            ->block(self::SEND_LOCK_WAIT_SECONDS, fn (): int => $this->sendSelected($season, $emails));
+    }
+
+    /**
+     * @param  array<int, string>  $emails
+     */
+    private function sendSelected(Season $season, array $emails): int
+    {
         $selectedKeys = array_map(UnusedAccessLink::key(...), $emails);
         $mailer = app(FamilyMailer::class);
+        $funnel = app(RegistrationFunnel::class);
         $sent = 0;
 
         foreach ($this->unusedLinks($season) as $link) {
@@ -85,6 +108,8 @@ class AccessLinkReminderService
             }
 
             $token = EmailToken::createForEmail($link->email);
+            // Like a link requested on the home page: counted once per registration (a new one when the previous link expired)
+            $funnel->record($season, $link->email, RegistrationFunnelCounter::STEP_LINK_REQUESTED);
             $mailer->queueForEmail(
                 $link->email,
                 new AccessLinkReminderMail($link->email, $token->token),
@@ -122,6 +147,8 @@ class AccessLinkReminderService
     {
         return Family::whereIn(DB::raw('LOWER(email)'), $keys)
             ->withExists(['giftRequests as has_season_request' => fn ($query) => $query->where('season_id', $season->id)])
+            // Preloaded for the consecutive years limit (one query instead of one per family)
+            ->with('giftRequests.season')
             ->get()
             ->keyBy(fn (Family $family) => UnusedAccessLink::key($family->email));
     }

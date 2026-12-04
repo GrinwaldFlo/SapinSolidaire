@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AccessLinkReminderService;
 use App\Services\CustomText;
 use App\Services\UnusedAccessLink;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 
@@ -131,6 +132,98 @@ test('the link status is known only while the token exists', function () {
         'non-ouvert@example.com' => UnusedAccessLink::LINK_NOT_OPENED,
         'inconnu@example.com' => UnusedAccessLink::LINK_UNKNOWN,
     ]);
+});
+
+test('an expired token is ignored, even when it was opened', function () {
+    ($this->linkRequested)('expire@example.com');
+    EmailToken::createForEmail('expire@example.com')->update([
+        'funnel_steps' => [RegistrationFunnelCounter::STEP_LINK_OPENED],
+        'expires_at' => now()->subHour(),
+    ]);
+
+    $link = app(AccessLinkReminderService::class)->unusedLinks($this->season)->first();
+
+    expect($link->linkStatus)->toBe(UnusedAccessLink::LINK_UNKNOWN)
+        ->and($link->canBeReminded())->toBeTrue();
+});
+
+test('the link status is read from the valid token when an expired one remains with another case', function () {
+    ($this->linkRequested)('famille@example.com');
+    EmailToken::create([
+        'email' => 'Famille@example.com',
+        'token' => 'ancien',
+        'expires_at' => now()->subHour(),
+        'funnel_steps' => [RegistrationFunnelCounter::STEP_LINK_OPENED],
+    ]);
+    EmailToken::create([
+        'email' => 'famille@example.com',
+        'token' => 'nouveau',
+        'expires_at' => now()->addDay(),
+        'funnel_steps' => [RegistrationFunnelCounter::STEP_LINK_REQUESTED],
+    ]);
+
+    expect(app(AccessLinkReminderService::class)->unusedLinks($this->season)->first()->linkStatus)
+        ->toBe(UnusedAccessLink::LINK_NOT_OPENED);
+});
+
+test('a known family is reminded at its stored address', function () {
+    ($this->linkRequested)('Anne@example.com', now()->subDays(5));
+    ($this->linkRequested)('anne@example.com', now()->subDays(2));
+    $family = ($this->createFamily)('Anne@example.com');
+
+    $link = app(AccessLinkReminderService::class)->unusedLinks($this->season)->first();
+    expect($link->email)->toBe('Anne@example.com');
+
+    app(AccessLinkReminderService::class)->send($this->season, ['anne@example.com']);
+
+    Mail::assertQueued(AccessLinkReminderMail::class, fn (AccessLinkReminderMail $mail) => $mail->hasTo('Anne@example.com'));
+    expect(EmailToken::pluck('email')->all())->toBe([$family->email]);
+});
+
+test('the consecutive years limit of the listed families is checked without one query per family', function () {
+    foreach (range(1, 5) as $index) {
+        ($this->linkRequested)("famille{$index}@example.com");
+        ($this->createFamily)("famille{$index}@example.com");
+    }
+
+    DB::enableQueryLog();
+    app(AccessLinkReminderService::class)->unusedLinks($this->season);
+
+    expect(count(DB::getQueryLog()))->toBeLessThan(8);
+});
+
+test('the reminder counts the link request in the registration funnel once per registration', function () {
+    ($this->linkRequested)('famille@example.com');
+    $service = app(AccessLinkReminderService::class);
+    $linkRequestedCount = fn () => (int) RegistrationFunnelCounter::where('season_id', $this->season->id)
+        ->where('step', RegistrationFunnelCounter::STEP_LINK_REQUESTED)->value('count');
+
+    $service->send($this->season, ['famille@example.com']);
+    expect($linkRequestedCount())->toBe(1);
+
+    // Reminded again later while the link is still valid: same registration
+    $this->travel(UnusedAccessLink::RECENT_REMINDER_MINUTES + 1)->minutes();
+    $service->send($this->season, ['famille@example.com']);
+    expect($linkRequestedCount())->toBe(1);
+
+    // Reminded once the link has expired: a new registration
+    $this->travel(3)->days();
+    $service->send($this->season, ['famille@example.com']);
+    expect($linkRequestedCount())->toBe(2);
+});
+
+test('an email just reminded cannot be reminded again for a few minutes', function () {
+    ($this->linkRequested)('famille@example.com');
+    $service = app(AccessLinkReminderService::class);
+
+    expect($service->send($this->season, ['famille@example.com']))->toBe(1)
+        ->and($service->unusedLinks($this->season)->first()->canBeReminded())->toBeFalse()
+        ->and($service->send($this->season, ['famille@example.com']))->toBe(0);
+
+    Mail::assertQueuedCount(1);
+
+    $this->travel(UnusedAccessLink::RECENT_REMINDER_MINUTES + 1)->minutes();
+    expect($service->send($this->season, ['famille@example.com']))->toBe(1);
 });
 
 test('sends a reminder with a new 48h link to the selected emails', function () {

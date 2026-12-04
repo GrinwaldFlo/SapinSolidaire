@@ -25,6 +25,12 @@ final readonly class UnusedAccessLink
      */
     public const LINK_UNKNOWN = 'unknown';
 
+    /**
+     * Minutes during which an email just reminded cannot be reminded again (a second send,
+     * e.g. by another admin, would replace the token of the email just sent).
+     */
+    public const RECENT_REMINDER_MINUTES = 10;
+
     public const LINK_LABELS = [
         self::LINK_OPENED => 'Oui',
         self::LINK_NOT_OPENED => 'Non',
@@ -48,13 +54,26 @@ final readonly class UnusedAccessLink
         return mb_strtolower(trim($email));
     }
 
-    /**
-     * A family that opened its current link is filling the form: a reminder would replace
-     * the token of the open form.
-     */
     public function canBeReminded(): bool
     {
-        return $this->linkStatus !== self::LINK_OPENED;
+        return $this->reminderBlockedReason() === null;
+    }
+
+    /**
+     * Why the email cannot be reminded now, or null. A family that opened its current link is
+     * filling the form: a reminder would replace the token of the open form.
+     */
+    public function reminderBlockedReason(): ?string
+    {
+        if ($this->linkStatus === self::LINK_OPENED) {
+            return 'Lien ouvert : la famille remplit le formulaire';
+        }
+
+        if ($this->lastReminderAt?->gt(now()->subMinutes(self::RECENT_REMINDER_MINUTES))) {
+            return 'Relance envoyée il y a moins de '.self::RECENT_REMINDER_MINUTES.' minutes';
+        }
+
+        return null;
     }
 
     public function linkStatusLabel(): string

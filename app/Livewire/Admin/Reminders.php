@@ -10,6 +10,7 @@ use App\Models\SentMailLog;
 use App\Services\AccessLinkReminderService;
 use App\Services\SeasonService;
 use App\Services\UnusedAccessLink;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -133,7 +134,7 @@ class Reminders extends Component
         }
 
         $allIds = match ($list) {
-            self::LIST_ACCESS_LINKS => $this->unusedAccessLinks()
+            self::LIST_ACCESS_LINKS => $this->unusedAccessLinks
                 ->filter(fn (UnusedAccessLink $link) => $link->canBeReminded())
                 ->pluck('email')->all(),
             self::LIST_REQUESTS => self::withComment($this->rejectedRequestsQuery())->pluck('id')->map(fn ($id) => (string) $id)->all(),
@@ -192,11 +193,13 @@ class Reminders extends Component
     }
 
     /**
-     * Emails of the active season that requested an access link without registering a request.
+     * Emails of the active season that requested an access link without registering a request
+     * (computed once per request, shared by the actions and the render).
      *
      * @return SupportCollection<int, UnusedAccessLink>
      */
-    protected function unusedAccessLinks(): SupportCollection
+    #[Computed]
+    public function unusedAccessLinks(): SupportCollection
     {
         return $this->activeSeason ? app(AccessLinkReminderService::class)->unusedLinks($this->activeSeason) : collect();
     }
@@ -216,11 +219,19 @@ class Reminders extends Component
             return;
         }
 
-        $sent = app(AccessLinkReminderService::class)->send($this->activeSeason, $this->selectedEmails);
+        try {
+            $sent = app(AccessLinkReminderService::class)->send($this->activeSeason, $this->selectedEmails);
+        } catch (LockTimeoutException) {
+            session()->flash('error', 'Une autre relance est en cours d\'envoi, veuillez réessayer dans un instant.');
+
+            return;
+        }
+
         $this->selectedEmails = [];
+        unset($this->unusedAccessLinks);
 
         if ($sent === 0) {
-            session()->flash('error', 'Aucune relance envoyée : les adresses sélectionnées ont enregistré une demande ou ouvert leur lien entre-temps.');
+            session()->flash('error', 'Aucune relance envoyée : les adresses sélectionnées ont enregistré une demande, ouvert leur lien ou été relancées entre-temps.');
 
             return;
         }
@@ -329,7 +340,9 @@ class Reminders extends Component
         $requests = $this->activeSeason ? $this->rejectedRequests() : new Collection;
         $children = $this->activeSeason ? $this->rejectedChildren() : new Collection;
 
-        $accessLinks = $this->unusedAccessLinks();
+        $accessLinks = $this->unusedAccessLinks;
+        $selectedRequestCount = $requests->pluck('id')->intersect($this->selectedRequestIds)->count();
+        $selectedChildCount = $children->pluck('id')->intersect($this->selectedChildIds)->count();
         $selectableEmails = $accessLinks->filter(fn (UnusedAccessLink $link) => $link->canBeReminded())->pluck('email');
 
         return view('livewire.admin.reminders', [
@@ -347,9 +360,11 @@ class Reminders extends Component
             'selectedAccessLinkCount' => $selectableEmails->intersect($this->selectedEmails)->count(),
             'allRequestsSelected' => self::allSelected($requests, $this->selectedRequestIds),
             'allChildrenSelected' => self::allSelected($children, $this->selectedChildIds),
-            // Only the selected lines still listed (a line corrected in the meantime is no longer sent)
-            'selectedCount' => $requests->pluck('id')->intersect($this->selectedRequestIds)->count()
-                + $children->pluck('id')->intersect($this->selectedChildIds)->count(),
+            // Only the selected lines still listed (a line corrected in the meantime is no longer sent),
+            // per tab: the selection is shared by both correction tabs
+            'selectedRequestCount' => $selectedRequestCount,
+            'selectedChildCount' => $selectedChildCount,
+            'selectedCount' => $selectedRequestCount + $selectedChildCount,
         ]);
     }
 }
