@@ -269,7 +269,7 @@ Admin components:
 - SendConfirmations: slot computation + confirmation email queue.
 - SeasonManagement: season CRUD + pickup window CRUD + overlap prevention.
 - SettingsManagement: application settings + city validation + code regeneration on prefix/padding changes.
-- TextsManagement: customizable texts (home intro, registration block reason, season messages, form messages, email subjects/paragraphs, single footer shared by all emails) backed by CustomText.
+- TextsManagement: one tab per CustomText group (?tab=, short 'tab' label of the group), all tabs saved together (on a validation error the first tab in error is opened); customizable texts (home intro, registration block reason, season messages, form messages, email subjects/paragraphs, single footer shared by all emails) backed by CustomText.
 - UserManagement: role editing + page access matrix per role (App\Services\RoleAccessMap, read from the routes' role / any.role middleware; add new admin pages to RoleAccessMap::PAGES).
 - FamilyManagement: searchable and sortable household view.
 - RegistrationFunnelStats: anonymous statistics of the step where families stop registering, per season.
@@ -351,7 +351,7 @@ Statistic helpers: stat-bar (horizontal bar on a progress element, no inline wid
 
 Text helpers: text-multiline (free text keeping line breaks, e.g. custom texts outside notices), intro-text (introduction paragraph on public pages, combine with text-multiline for custom texts), pickup-address (pickup address on its own line under the family pickup commitment sentence).
 
-Tab helpers: tab-bar (row of tabs above the content), tab-item (tab button) + tab-item--active (current tab).
+Tab helpers: tab-bar (row of tabs above the content), tab-item (tab button) + tab-item--active (current tab) + tab-item--error (tab holding a field in error).
 
 Selectable list helpers: checkbox-input (row / select-all checkbox), table-header-checkbox + table-cell-checkbox (narrow checkbox column), selection-bar (selection count + action button), table-cell-comment (free text comment cell keeping line breaks), cell-subtext (small muted second line in a table cell).
 

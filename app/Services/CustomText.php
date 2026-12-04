@@ -88,13 +88,14 @@ class CustomText
     /**
      * Texts grouped by section, in display order.
      *
-     * @return array<string, array{title: string, texts: array<string, array{label: string, default: string, multiline: bool, help?: string, placeholders?: array<string, string>}>}>
+     * @return array<string, array{title: string, tab: string, texts: array<string, array{label: string, default: string, multiline: bool, help?: string, placeholders?: array<string, string>}>}>
      */
     public static function groups(): array
     {
         return [
             'home' => [
                 'title' => "Page d'accueil",
+                'tab' => 'Accueil',
                 'texts' => [
                     self::HOME_INTRODUCTION => [
                         'label' => "Texte d'introduction",
@@ -123,6 +124,7 @@ class CustomText
             ],
             'registration' => [
                 'title' => 'Inscriptions closes',
+                'tab' => 'Inscriptions closes',
                 'texts' => [
                     self::REGISTRATION_BLOCKED => [
                         'label' => 'Motif du blocage des inscriptions',
@@ -146,6 +148,7 @@ class CustomText
             ],
             'form' => [
                 'title' => 'Formulaire de demande',
+                'tab' => 'Formulaire',
                 'texts' => [
                     self::FORM_SUBMITTED => [
                         'label' => 'Demande enregistrée',
@@ -168,6 +171,7 @@ class CustomText
             ],
             'mail_common' => [
                 'title' => 'E-mails : éléments communs',
+                'tab' => 'E-mails : communs',
                 'texts' => [
                     self::MAIL_FOOTER => [
                         'label' => 'Pied de page',
@@ -180,6 +184,7 @@ class CustomText
             ],
             'mail_access_link' => [
                 'title' => "E-mail : lien d'accès au formulaire",
+                'tab' => "Lien d'accès",
                 'texts' => [
                     self::MAIL_ACCESS_LINK_SUBJECT => [
                         'label' => 'Sujet',
@@ -201,6 +206,7 @@ class CustomText
             ],
             'mail_access_link_reminder' => [
                 'title' => "E-mail : relance du lien d'accès (demande non enregistrée)",
+                'tab' => 'Relance du lien',
                 'texts' => [
                     self::MAIL_ACCESS_LINK_REMINDER_SUBJECT => [
                         'label' => 'Sujet',
@@ -223,6 +229,7 @@ class CustomText
             ],
             'mail_correction' => [
                 'title' => 'E-mail : demande de correction',
+                'tab' => 'Correction',
                 'texts' => [
                     self::MAIL_CORRECTION_SUBJECT => [
                         'label' => 'Sujet',
@@ -244,6 +251,7 @@ class CustomText
             ],
             'mail_rejection' => [
                 'title' => 'E-mail : refus définitif',
+                'tab' => 'Refus définitif',
                 'texts' => [
                     self::MAIL_REJECTION_SUBJECT => [
                         'label' => 'Sujet',
@@ -265,6 +273,7 @@ class CustomText
             ],
             'mail_request_complete' => [
                 'title' => 'E-mail : demande complète',
+                'tab' => 'Demande complète',
                 'texts' => [
                     self::MAIL_REQUEST_COMPLETE_SUBJECT => [
                         'label' => 'Sujet',
@@ -288,6 +297,7 @@ class CustomText
             ],
             'mail_gift_received' => [
                 'title' => 'E-mail : cadeaux prêts (confirmation)',
+                'tab' => 'Cadeaux prêts',
                 'texts' => [
                     self::MAIL_GIFT_RECEIVED_SUBJECT => [
                         'label' => 'Sujet',
@@ -315,6 +325,20 @@ class CustomText
                 ],
             ],
         ];
+    }
+
+    /**
+     * Key of the group holding a text, null when the key is unknown.
+     */
+    public static function groupOf(string $key): ?string
+    {
+        foreach (self::groups() as $groupKey => $group) {
+            if (array_key_exists($key, $group['texts'])) {
+                return $groupKey;
+            }
+        }
+
+        return null;
     }
 
     /**
