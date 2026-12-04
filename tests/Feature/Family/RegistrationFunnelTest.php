@@ -270,6 +270,15 @@ test('report hides form mode steps never reached and shows them otherwise', func
     expect($labels())->toContain('Informations de la famille complétées');
 });
 
+test('report hides the consecutive years step when the limit is disabled', function () {
+    setFunnelCounts($this->season, [Counter::STEP_LINK_OPENED => 10, Counter::STEP_PICKUP_ACCEPTED => 8]);
+
+    $steps = collect(app(RegistrationFunnel::class)->report($this->season)['steps']);
+
+    expect($steps->pluck('label'))->not->toContain('Condition des années consécutives acceptée')
+        ->and($steps->firstWhere('label', 'Lien ouvert')['stopped'])->toBe(2);
+});
+
 test('report never shows a negative stop and handles an empty season', function () {
     expect(app(RegistrationFunnel::class)->report($this->season))
         ->toMatchArray(['started' => 0, 'completionPercent' => 0, 'biggestStop' => null]);

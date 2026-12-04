@@ -116,10 +116,14 @@ class Family extends Model
     /**
      * Check if a new request for the given season would exceed the consecutive years limit.
      * The limit includes the season itself: with a limit of 3, requests in the 2 previous
-     * years block the third one.
+     * years block the third one. A limit of 0 disables the check.
      */
     public function hasReachedConsecutiveYearsLimit(Season $season, int $maxConsecutiveYears): bool
     {
+        if ($maxConsecutiveYears <= 0) {
+            return false;
+        }
+
         return $this->getConsecutiveYearsCountBefore($season) >= $maxConsecutiveYears - 1;
     }
 

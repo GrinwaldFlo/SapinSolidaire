@@ -147,6 +147,15 @@ class Setting extends Model
     }
 
     /**
+     * The consecutive years limit is disabled when its value is 0: families are neither
+     * asked to accept the condition nor blocked.
+     */
+    public static function isConsecutiveYearsLimitEnabled(): bool
+    {
+        return self::getMaxConsecutiveYears() > 0;
+    }
+
+    /**
      * Get a multi-line setting as a list of trimmed, non-empty lines.
      *
      * @return array<int, string>

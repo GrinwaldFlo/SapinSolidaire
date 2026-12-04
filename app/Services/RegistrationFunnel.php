@@ -36,10 +36,11 @@ class RegistrationFunnel
     ];
 
     /**
-     * Steps that only exist in some form modes (multi-step form, proof of habitation):
+     * Steps that only exist in some form modes (consecutive years limit, multi-step form, proof of habitation):
      * hidden when never reached, otherwise they would look like everyone stopped there.
      */
     private const OPTIONAL_STEPS = [
+        Counter::STEP_CONSECUTIVE_YEARS_ACCEPTED,
         Counter::STEP_FAMILY_INFO_COMPLETED,
         Counter::STEP_PROOF_COMPLETED,
         Counter::STEP_ANONYMOUS_CHOICE_MADE,

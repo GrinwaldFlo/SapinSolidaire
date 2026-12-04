@@ -79,7 +79,9 @@
             </div>
 
             <div class="space-y-6">
-                @if(!$consecutiveYearsAccepted)
+                @if($maxConsecutiveYears === 0)
+                    {{-- Consecutive years limit disabled: condition not asked --}}
+                @elseif(!$consecutiveYearsAccepted)
                     <div class="border border-gray-200 dark:border-zinc-600 rounded-lg p-6">
                         <h3 class="section-title mb-2">Nombre d'années consécutives</h3>
                         <p class="text-muted mb-4">

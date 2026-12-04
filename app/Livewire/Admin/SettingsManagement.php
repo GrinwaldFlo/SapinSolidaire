@@ -50,12 +50,17 @@ class SettingsManagement extends Component
     {
         $this->validate([
             'siteName' => ['required', 'string', 'max:255'],
-            'maxConsecutiveYears' => ['required', 'integer', 'min:2', 'max:10'],
+            // 0 disables the limit; 1 would block every family that already made a request
+            'maxConsecutiveYears' => ['required', 'integer', 'min:0', 'max:10', 'not_in:1'],
             'maxChildAge' => ['required', 'integer', 'min:1', 'max:25'],
             'replyToEmail' => ['nullable', 'email'],
             'codePrefix' => ['nullable', 'string', 'max:10'],
             'codeFamilyPadding' => ['required', 'integer', 'min:1', 'max:10'],
             'pdfStyle' => ['required', 'in:label,grid'],
+        ], [
+            'maxConsecutiveYears.min' => 'Saisissez 0 pour désactiver la limite, ou une valeur entre 2 et 10.',
+            'maxConsecutiveYears.not_in' => 'Saisissez 0 pour désactiver la limite, ou une valeur entre 2 et 10.',
+            'maxConsecutiveYears.max' => 'Saisissez 0 pour désactiver la limite, ou une valeur entre 2 et 10.',
         ]);
 
         $cities = array_filter(array_map('trim', explode(',', $this->allowedCities)), fn ($c) => $c !== '');

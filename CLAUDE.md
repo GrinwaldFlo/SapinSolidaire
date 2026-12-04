@@ -161,6 +161,7 @@ Season:
 Setting:
 
 - Cached key/value configuration with helpers for domain settings
+- Max consecutive years: 0 disables the limit (isConsecutiveYearsLimitEnabled(); Family::hasReachedConsecutiveYearsLimit() returns false, the form skips the condition), otherwise 2-10
 - Controls city whitelist, max ages/years, text blocks, code format, proof requirement, PDF style, validation templates, registration block
 - Customizable family-facing texts (pages + emails) are registered in App\Services\CustomText: each text is a Setting key with a default used when the stored value is empty, and {placeholders} ({site} always available) replaced by CustomText::get(). Add new customizable texts there; they appear automatically on the TextsManagement page
 

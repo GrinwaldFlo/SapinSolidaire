@@ -125,3 +125,37 @@ test('consecutive years limit flag cannot be changed from the client', function 
     Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
         ->set('consecutiveYearsLimitReached', false);
 })->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+
+test('a limit of 0 disables the check', function () {
+    Setting::setValue(Setting::MAX_CONSECUTIVE_YEARS, 0);
+    ($this->createPastRequest)(1);
+    ($this->createPastRequest)(2);
+    ($this->createPastRequest)(3);
+
+    expect($this->family->hasReachedConsecutiveYearsLimit($this->season, 0))->toBeFalse();
+
+    Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
+        ->assertSet('consecutiveYearsLimitReached', false);
+});
+
+test('the consecutive years condition is not asked when the limit is disabled', function () {
+    Setting::setValue(Setting::MAX_CONSECUTIVE_YEARS, 0);
+
+    Livewire::test(GiftRequestForm::class, ['token' => EmailToken::createForEmail('new@example.com')->token])
+        ->assertSet('consecutiveYearsAccepted', true)
+        ->assertDontSee('je ne peux pas faire de demande cette année')
+        ->assertDontSee('Condition sur les années consécutives acceptée')
+        ->assertSee('Retrait du cadeau');
+});
+
+test('the consecutive years condition is asked when the limit is enabled', function () {
+    Livewire::test(GiftRequestForm::class, ['token' => EmailToken::createForEmail('new@example.com')->token])
+        ->assertSet('consecutiveYearsAccepted', false)
+        ->assertSee('je ne peux pas faire de demande cette année')
+        ->assertDontSee('Retrait du cadeau');
+});
+
+test('the max consecutive years cannot be changed from the client', function () {
+    Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
+        ->set('maxConsecutiveYears', 0);
+})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);

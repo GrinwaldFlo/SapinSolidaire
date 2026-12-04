@@ -115,6 +115,23 @@ test('blocked families are not listed', function () {
     expect(($this->listedEmails)())->toBe(['libre@example.com']);
 });
 
+test('families over the consecutive years limit are listed when the limit is disabled', function () {
+    Setting::setValue(Setting::MAX_CONSECUTIVE_YEARS, 0);
+
+    ($this->linkRequested)('limite@example.com');
+    $family = ($this->createFamily)('limite@example.com');
+    foreach ([1, 2, 3] as $yearsAgo) {
+        $season = Season::create([
+            'name' => "Noël -{$yearsAgo}",
+            'start_date' => now()->subYears($yearsAgo)->subDays(10),
+            'end_date' => now()->subYears($yearsAgo)->addDays(30),
+        ]);
+        ($this->createRequest)($family, $season)->update(['status' => GiftRequest::STATUS_VALIDATED]);
+    }
+
+    expect(($this->listedEmails)())->toBe(['limite@example.com']);
+});
+
 test('the link status is known only while the token exists', function () {
     ($this->linkRequested)('ouvert@example.com');
     EmailToken::createForEmail('ouvert@example.com')->update(['funnel_steps' => [RegistrationFunnelCounter::STEP_LINK_REQUESTED, RegistrationFunnelCounter::STEP_LINK_OPENED]]);
