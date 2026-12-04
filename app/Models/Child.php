@@ -29,6 +29,17 @@ class Child extends Model
 
     public const STATUS_GIVEN = 'given';
 
+    /**
+     * Distribution statuses an admin can step back (Suivi page), with the
+     * status they go back to: received -> printed, given -> received.
+     *
+     * @var array<string, string>
+     */
+    public const REVERTIBLE_DISTRIBUTION_STATUSES = [
+        self::STATUS_RECEIVED => self::STATUS_PRINTED,
+        self::STATUS_GIVEN => self::STATUS_RECEIVED,
+    ];
+
     public const GENDER_BOY = 'boy';
 
     public const GENDER_GIRL = 'girl';
@@ -194,6 +205,15 @@ class Child extends Model
         }
 
         $this->save();
+    }
+
+    /**
+     * Status this child goes back to when its distribution step is undone,
+     * null when its status cannot be stepped back.
+     */
+    public function previousDistributionStatus(): ?string
+    {
+        return self::REVERTIBLE_DISTRIBUTION_STATUSES[$this->status] ?? null;
     }
 
     /**

@@ -149,7 +149,7 @@ Child:
 - Status: pending, validated, rejected, rejected_final, printed, received, given
 - Gender: boy, girl, unspecified
 - Code format: prefix + padded family_number + / + child_number
-- Printed card (printed, received, given = GiftRequest::PRINTED_CHILD_STATUSES): frozen for the family (canModify) and for every decision (family rejection, reset, exclusion skip it via hasPrintedCard() / withoutPrintedCard()); only reception (printed -> received), delivery (received -> given) and the label reset in LabelGeneration change it
+- Printed card (printed, received, given = GiftRequest::PRINTED_CHILD_STATUSES): frozen for the family (canModify) and for every decision (family rejection, reset, exclusion skip it via hasPrintedCard() / withoutPrintedCard()); only reception (printed -> received), delivery (received -> given), the admin step back on ChildrenMonitoring (given -> received -> printed) and the label reset in LabelGeneration change it
 - assignChildNumberAndCode() (called only by LabelGeneration) gives the child the smallest free child number of its request and the family its number (GiftRequest::assignFamilyNumber(): smallest free number of the season, Season lock). Gaps are filled (NumberSequence::firstFree) and an assigned number never changes (reprint keeps the code); only a code prefix/padding change rewrites the code string
 
 Season:
@@ -265,7 +265,7 @@ Admin components:
 - LabelGeneration: status transition to printed + PDF generation/history.
 - GiftReception: printed -> received transitions.
 - GiftDelivery: received -> given transitions.
-- ChildrenMonitoring: searchable/paginated child list + monitoring PDF export.
+- ChildrenMonitoring: searchable/paginated child list + monitoring PDF export. Admin only, active season only: gift edit pen, refused child reset to pending, and counter-clockwise arrow to step back a distribution status (received -> printed, given -> received, Child::REVERTIBLE_DISTRIBUTION_STATUSES), logged as AdminActionLog::ACTION_CHILD_STATUS_REVERTED. Blade components x-admin.child-status-actions (badge + action) and x-admin.icon-button (shared icon-only button, icon: pen, refresh, undo).
 - SendConfirmations: slot computation + confirmation email queue.
 - SeasonManagement: season CRUD + pickup window CRUD + overlap prevention.
 - SettingsManagement: application settings + city validation + code regeneration on prefix/padding changes.
