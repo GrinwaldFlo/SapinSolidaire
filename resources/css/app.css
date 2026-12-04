@@ -534,6 +534,16 @@ select:focus[data-flux-control] {
         @apply w-4 h-4 cursor-pointer accent-green-600 dark:accent-green-500 disabled:cursor-not-allowed;
     }
 
+    /* Wrapping group of labelled checkboxes (e.g. season filters) */
+    .checkbox-group {
+        @apply flex flex-wrap items-center gap-x-6 gap-y-2;
+    }
+
+    /* Checkbox followed by its label, inside a checkbox-group */
+    .checkbox-option {
+        @apply inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300 cursor-pointer;
+    }
+
     /* Narrow header / cell holding the selection checkbox of a table row */
     .table-header-checkbox {
         @apply px-4 py-3 w-10 text-left;

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -125,6 +126,21 @@ class Family extends Model
         }
 
         return $this->getConsecutiveYearsCountBefore($season) >= $maxConsecutiveYears - 1;
+    }
+
+    /**
+     * Families having a gift request (any status) in every one of the given seasons.
+     * An empty list keeps every family.
+     *
+     * @param  array<int, string>  $seasonIds
+     */
+    public function scopeWithRequestInEverySeason(Builder $query, array $seasonIds): Builder
+    {
+        foreach (array_unique($seasonIds) as $seasonId) {
+            $query->whereHas('giftRequests', fn (Builder $q) => $q->where('season_id', $seasonId));
+        }
+
+        return $query;
     }
 
     /**
