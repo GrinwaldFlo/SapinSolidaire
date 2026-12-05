@@ -31,7 +31,7 @@ class FamilyDuplicates extends Component
      */
     public array $overrideFields = [];
 
-    public float $threshold = 50.0;
+    public float $threshold = FamilyDuplicateService::DEFAULT_THRESHOLD;
 
     /** Whether the list of ignored pairs is unfolded. */
     public bool $showDismissed = false;

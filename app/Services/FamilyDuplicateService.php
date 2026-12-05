@@ -10,12 +10,15 @@ use Illuminate\Support\Facades\DB;
 
 class FamilyDuplicateService
 {
+    /** Minimum similarity score (%) for two families to be reported as potential duplicates. */
+    public const DEFAULT_THRESHOLD = 55.0;
+
     /**
      * Find all duplicate pairs sorted by descending score.
      * Returns a collection of arrays: ['familyA' => Family, 'familyB' => Family, 'score' => int, 'details' => array]
      * Pairs dismissed by an admin (FamilyDuplicateDismissal) are left out.
      */
-    public function findDuplicates(float $threshold = 40.0): Collection
+    public function findDuplicates(float $threshold = self::DEFAULT_THRESHOLD): Collection
     {
         // Raise time limit for this expensive operation — it only runs on explicit admin request
         // and results are cached server-side by the Livewire component.
