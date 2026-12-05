@@ -61,7 +61,7 @@
                         </div>
                         <div class="flex gap-2 flex-wrap">
                             <button wire:click="openMerge('{{ $aId }}', '{{ $bId }}')" class="btn-confirm">
-                                Fusionner
+                                Fusionner…
                             </button>
                             <button wire:click="dismissPair('{{ $aId }}', '{{ $bId }}')" class="btn-secondary" title="Ne plus proposer cette paire lors des prochaines analyses">
                                 Ignorer
@@ -280,8 +280,9 @@
                     </div>
                 </div>
 
-                <div class="modal-footer">
+                <div class="modal-footer modal-actions">
                     <button wire:click="closeMerge" class="btn-secondary">Annuler</button>
+                    <button wire:click="dismissCurrentPair" class="btn-secondary" title="Ne plus proposer cette paire lors des prochaines analyses">Ignorer</button>
                     <button wire:click="confirmMerge" wire:loading.attr="disabled" wire:target="confirmMerge" class="btn-danger">
                         <span wire:loading.remove wire:target="confirmMerge">Fusionner définitivement</span>
                         <span wire:loading wire:target="confirmMerge">Fusion en cours…</span>

@@ -152,6 +152,18 @@ class FamilyDuplicates extends Component
     }
 
     /**
+     * "Ignorer" from the merge modal: dismiss the pair shown in the modal and close it.
+     */
+    public function dismissCurrentPair(): void
+    {
+        if ($this->familyAId !== null && $this->familyBId !== null) {
+            $this->dismissPair($this->familyAId, $this->familyBId);
+        }
+
+        $this->closeMerge();
+    }
+
+    /**
      * Undo an "Ignorer": the pair is proposed again, right away in the current results
      * when it still reaches the threshold, otherwise at the next scan.
      */
