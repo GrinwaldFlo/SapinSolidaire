@@ -138,6 +138,15 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-RLC-01 | L'administrateur peut renvoyer une demande de correction aux familles et enfants « Refusé » (même commentaire, nouveau lien). |
 | EXI-RLC-02 | L'administrateur peut relancer les adresses qui ont demandé un lien sans s'inscrire ; un lien déjà ouvert ou relancé récemment ne peut pas être relancé. |
 
+## Doublons de familles
+
+| Exigence | Description |
+|---|---|
+| EXI-DOU-01 | L'administrateur lance à la demande l'analyse des doublons : les paires de familles dont la similarité atteint le seuil (55 % par défaut, réglable) sont listées par similarité décroissante. |
+| EXI-DOU-02 | Une paire peut être ignorée, depuis la liste ou depuis la fenêtre de fusion : elle n'est plus proposée lors des analyses suivantes. |
+| EXI-DOU-03 | Les paires ignorées sont listées et peuvent être restaurées : la paire est de nouveau proposée. |
+| EXI-DOU-04 | Deux familles peuvent être fusionnées en choisissant la famille conservée : les demandes de l'autre famille lui sont rattachées et l'autre famille est supprimée. |
+
 ## Rôles et accès
 
 | Exigence | Description |

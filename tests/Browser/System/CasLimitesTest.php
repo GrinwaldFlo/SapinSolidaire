@@ -4,6 +4,7 @@ use App\Models\AdminActionLog;
 use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
+use App\Models\FamilyDuplicateDismissal;
 use App\Models\GiftRequest;
 use App\Models\Role;
 use App\Models\Season;
@@ -281,14 +282,20 @@ it('LIM-05 : contrôles du formulaire de demande', function () {
             ->see("Ce type de cadeau n'est pas autorisé")
             ->dontSee('Pointure')
             ->dontSee('Taille (cm)');
-        expect($actor->browser->script('() => document.evaluate("//button[contains(., \'Valider et voir le résumé\')]", document, null, 9, null).singleNodeValue.disabled'))->toBeTrue();
+
+        // The button stays clickable: the server refuses the step and keeps the child on screen
+        $actor->browser->clickButton('Valider et voir le résumé')
+            ->see("Ce type de cadeau n'est pas autorisé")
+            ->dontSee('Résumé');
     });
 
     $scenario->step('Des baskets demandent la pointure (mot-clé sans tenir compte des majuscules)', ['EXI-FOR-07'], function () use ($actor, $child) {
-        $actor->browser->fill($child('gift', 'live'), 'BASKETS de sport')->see('Pointure');
-        expect($actor->browser->script('() => document.evaluate("//button[contains(., \'Valider et voir le résumé\')]", document, null, 9, null).singleNodeValue.disabled'))->toBeTrue();
-        $actor->browser->fill($child('shoe_size'), '33');
-        expect($actor->browser->script('() => document.evaluate("//button[contains(., \'Valider et voir le résumé\')]", document, null, 9, null).singleNodeValue.disabled'))->toBeFalse();
+        $actor->browser->fill($child('gift', 'live'), 'BASKETS de sport')->see('Pointure')
+            ->clickButton('Valider et voir le résumé')
+            ->see('La pointure est obligatoire pour les chaussures.')
+            ->dontSee('Résumé');
+        $actor->browser->fill($child('shoe_size'), '33')
+            ->dontSee('La pointure est obligatoire pour les chaussures.');
     });
 
     $scenario->step('Un second enfant identique est signalé comme doublon', ['EXI-FOR-06'], function () use ($actor) {
@@ -627,6 +634,103 @@ it('LIM-14 : relances des corrections et des liens non utilisés', function () {
         $admin->open('/admin/relances?tab=access-links', $silent->email);
         expect($admin->browser->script(sprintf('() => document.querySelector(\'input[value="%s"]\').disabled', $silent->email)))->toBeTrue()
             ->and($admin->browser->script(sprintf('() => document.querySelector(\'input[value="%s"]\').title', $silent->email)))->toContain('moins de 10 minutes');
+    });
+
+    $scenario->finish();
+});
+
+it('LIM-15 : doublons de familles signalés, ignorés, restaurés et fusionnés', function () {
+    $scenario = Scenario::start('LIM-15', 'Doublons de familles',
+        "Une famille déjà venue l'an dernier s'inscrit à nouveau avec une autre adresse e-mail : le doublon est signalé à la validation, "
+        ."puis l'administrateur l'ignore, le restaure et fusionne les deux familles.", EDGE_CASES_GROUP);
+    $existing = TestFamily::make('lim15-existante', 'Sophie', 'Sapintest-Doublon', [TestChild::girl('Léa', 8, 'Puzzle')]);
+    $duplicate = TestFamily::make('lim15-doublon', 'Sophie', 'Sapintest-Doublon', [TestChild::girl('Léa', 8, 'Puzzle')]);
+
+    // The scan compares every family of the local database: it may take far longer than the usual wait.
+    $scanTimeoutMs = 180000;
+    $pairSelector = sprintf('[wire\\:key^="pair-"]:has-text("%s"):has-text("%s")', $existing->email, $duplicate->email);
+    $pairCount = fn (StaffActor $admin): int => (int) $admin->browser->script(
+        '([first, second]) => Array.from(document.querySelectorAll(\'[wire\\\\:key^="pair-"]\')).filter((card) => card.innerText.includes(first) && card.innerText.includes(second)).length',
+        [$existing->email, $duplicate->email],
+    );
+    $isDismissed = fn (): bool => FamilyDuplicateDismissal::where(function ($query) use ($existing, $duplicate) {
+        [$aId, $bId] = FamilyDuplicateDismissal::orderedIds($existing->model()->id, $duplicate->model()->id);
+        $query->where('family_a_id', $aId)->where('family_b_id', $bId);
+    })->exists();
+    $scan = function (StaffActor $admin) use ($existing, $scanTimeoutMs): void {
+        $admin->open('/admin/doublons', 'Détection de doublons')
+            ->browser->clickButton('Analyser les familles')
+            ->see('paire(s) suspecte(s) trouvée(s)', $scanTimeoutMs);
+    };
+    $restore = function (StaffActor $admin) use ($existing): void {
+        $admin->browser->click(sprintf('tr:has-text("%s") >> %s', $existing->email, BrowserSession::button('Restaurer')));
+    };
+
+    $admin = $scenario->step("Famille venue l'an dernier et nouvelle demande en attente de la même famille avec une autre adresse e-mail", [], function () use ($existing, $duplicate) {
+        $active = TestSeason::createActive('LIM-15');
+        $existing->createInDatabase(TestSeason::createPast((int) now()->format('Y') - 1), GiftRequest::STATUS_VALIDATED, Child::STATUS_GIVEN);
+        $duplicate->createInDatabase($active, GiftRequest::STATUS_PENDING, Child::STATUS_PENDING);
+
+        return StaffActor::admin();
+    });
+
+    $scenario->step('La validation des familles signale le doublon potentiel', ['EXI-VAF-05'], function () use ($admin, $duplicate) {
+        $admin->open('/admin/validation-familles', 'Validation des familles')
+            ->browser->see($duplicate->email)
+            ->see('Doublon potentiel détecté')
+            ->see("{$duplicate->lastName} {$duplicate->firstName} — score");
+    });
+
+    $scenario->step("L'analyse des doublons propose la paire, avec le seuil de 55 %", ['EXI-DOU-01'], function () use ($admin, $scan, $pairCount, $existing, $duplicate) {
+        $admin->open('/admin/doublons', 'Seuil de similarité minimum : 55%');
+        $scan($admin);
+        $admin->browser->see($existing->email)->see($duplicate->email);
+        expect($pairCount($admin))->toBe(1);
+    });
+
+    $scenario->step("La paire est ignorée et n'est plus proposée lors d'une nouvelle analyse", ['EXI-DOU-02'], function () use ($admin, $scan, $pairCount, $isDismissed, $pairSelector) {
+        $admin->browser->click($pairSelector.' >> '.BrowserSession::button('Ignorer'));
+        expect($pairCount($admin))->toBe(0)
+            ->and($isDismissed())->toBeTrue();
+
+        $scan($admin);
+        expect($pairCount($admin))->toBe(0);
+    });
+
+    $scenario->step('La paire ignorée est listée puis restaurée : elle est de nouveau proposée', ['EXI-DOU-03'], function () use ($admin, $restore, $pairCount, $isDismissed, $existing, $duplicate) {
+        $admin->browser->see('Paires ignorées (')
+            ->clickButton('Afficher')
+            ->see('Restaurer');
+        $admin->browser->see($existing->email)->see($duplicate->email);
+        $restore($admin);
+
+        expect($isDismissed())->toBeFalse()
+            ->and($pairCount($admin))->toBe(1);
+    });
+
+    $scenario->step('La paire est ignorée depuis la fenêtre de fusion, puis restaurée', ['EXI-DOU-02', 'EXI-DOU-03'], function () use ($admin, $restore, $pairCount, $isDismissed, $pairSelector) {
+        $admin->browser->click($pairSelector.' >> '.BrowserSession::button('Fusionner…'))
+            ->see('Fusionner deux familles')
+            ->click('.modal-footer >> '.BrowserSession::button('Ignorer'))
+            ->dontSee('Fusionner deux familles');
+        expect($pairCount($admin))->toBe(0)
+            ->and($isDismissed())->toBeTrue();
+
+        $restore($admin);
+        expect($isDismissed())->toBeFalse()
+            ->and($pairCount($admin))->toBe(1);
+    });
+
+    $scenario->step("Les deux familles sont fusionnées : la nouvelle est conservée et reçoit la demande de l'an dernier", ['EXI-DOU-04'], function () use ($admin, $pairCount, $pairSelector, $existing, $duplicate) {
+        $admin->browser->click($pairSelector.' >> '.BrowserSession::button('Fusionner…'))
+            ->see('Quelle famille souhaitez-vous conserver ?')
+            ->click(sprintf('.modal-panel button:has-text("%s")', $duplicate->email))
+            ->clickButton('Fusionner définitivement')
+            ->see('Les deux familles ont été fusionnées avec succès.');
+
+        expect($existing->model())->toBeNull()
+            ->and($duplicate->model()->giftRequests()->count())->toBe(2)
+            ->and($pairCount($admin))->toBe(0);
     });
 
     $scenario->finish();
