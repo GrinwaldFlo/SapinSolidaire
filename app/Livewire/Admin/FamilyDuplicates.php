@@ -3,6 +3,7 @@
 namespace App\Livewire\Admin;
 
 use App\Models\Family;
+use App\Models\FamilyDuplicateDismissal;
 use App\Services\FamilyDuplicateService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -11,12 +12,6 @@ use Livewire\Component;
 class FamilyDuplicates extends Component
 {
     public bool $loading = false;
-
-    /**
-     * Keys of pairs the user dismissed: ["aId_bId", ...]
-     * Small array of strings — the only pair-related data kept in Livewire state.
-     */
-    public array $dismissedKeys = [];
 
     // Merge modal state
     public bool $showMergeModal = false;
@@ -37,6 +32,9 @@ class FamilyDuplicates extends Component
     public array $overrideFields = [];
 
     public float $threshold = 50.0;
+
+    /** Whether the list of ignored pairs is unfolded. */
+    public bool $showDismissed = false;
 
     public function mount(): void
     {
@@ -59,19 +57,10 @@ class FamilyDuplicates extends Component
         $service = app(FamilyDuplicateService::class);
         $rawPairs = $service->findDuplicates($this->threshold);
 
-        // Cache the full pairs collection server-side.
-        // Livewire state only holds small dismissed-key bookkeeping.
-        $pairs = $rawPairs->map(function ($pair) {
-            return [
-                'familyA' => $this->serializeFamilyLight($pair['familyA']),
-                'familyB' => $this->serializeFamilyLight($pair['familyB']),
-                'score' => $pair['score'],
-                'details' => $pair['details'],
-            ];
-        })->values()->all();
+        // Cache the full pairs collection server-side to keep the Livewire payload small.
+        $pairs = $rawPairs->map(fn (array $pair) => $this->serializePair($pair))->values()->all();
 
-        Cache::put($this->pairsCacheKey(), $pairs, now()->addHours(2));
-        $this->dismissedKeys = [];
+        $this->storePairs($pairs);
         $this->loading = false;
     }
 
@@ -136,24 +125,94 @@ class FamilyDuplicates extends Component
         $service->merge($keepFamily, $removeFamily, $this->overrideFields);
 
         // Remove all pairs involving either merged family from the cache.
-        $keepId = $keepFamily->id;
-        $removeId = $removeFamily->id;
-        $pairs = Cache::get($this->pairsCacheKey(), []);
-        $pairs = array_values(array_filter($pairs, function ($pair) use ($keepId, $removeId) {
-            $ids = [$pair['familyA']['id'], $pair['familyB']['id']];
-
-            return ! in_array($keepId, $ids) && ! in_array($removeId, $ids);
-        }));
-        Cache::put($this->pairsCacheKey(), $pairs, now()->addHours(2));
+        $mergedIds = [$keepFamily->id, $removeFamily->id];
+        $this->forgetPairs(fn (array $pair) => in_array($pair['familyA']['id'], $mergedIds, true)
+            || in_array($pair['familyB']['id'], $mergedIds, true));
 
         $this->closeMerge();
 
         session()->flash('success', 'Les deux familles ont été fusionnées avec succès.');
     }
 
+    /**
+     * Mark a pair as not a duplicate: it is stored and left out of every later scan.
+     * Only a pair of the current scan results can be dismissed (ids come from the browser).
+     */
     public function dismissPair(string $familyAId, string $familyBId): void
     {
-        $this->dismissedKeys[] = $familyAId.'_'.$familyBId;
+        $key = FamilyDuplicateDismissal::pairKey($familyAId, $familyBId);
+        $isScannedPair = fn (array $pair) => FamilyDuplicateDismissal::pairKey($pair['familyA']['id'], $pair['familyB']['id']) === $key;
+
+        if (! collect(Cache::get($this->pairsCacheKey(), []))->contains($isScannedPair)) {
+            return;
+        }
+
+        FamilyDuplicateDismissal::dismiss($familyAId, $familyBId, auth()->id());
+        $this->forgetPairs($isScannedPair);
+    }
+
+    /**
+     * Undo an "Ignorer": the pair is proposed again, right away in the current results
+     * when it still reaches the threshold, otherwise at the next scan.
+     */
+    public function restorePair(string $dismissalId): void
+    {
+        $dismissal = FamilyDuplicateDismissal::with(['familyA.giftRequests.season', 'familyB.giftRequests.season'])
+            ->find($dismissalId);
+
+        if ($dismissal === null) {
+            return;
+        }
+
+        $dismissal->delete();
+
+        $pairs = Cache::get($this->pairsCacheKey());
+        if ($pairs === null) {
+            return;
+        }
+
+        $pair = app(FamilyDuplicateService::class)->scorePair($dismissal->familyA, $dismissal->familyB);
+        if ($pair['score'] < $this->threshold) {
+            return;
+        }
+
+        $pairs[] = $this->serializePair($pair);
+        $this->storePairs(collect($pairs)->sortByDesc('score')->values()->all());
+    }
+
+    /**
+     * Pair of the service (families as models) as stored in the scan results cache.
+     */
+    private function serializePair(array $pair): array
+    {
+        return [
+            'familyA' => $this->serializeFamilyLight($pair['familyA']),
+            'familyB' => $this->serializeFamilyLight($pair['familyB']),
+            'score' => $pair['score'],
+            'details' => $pair['details'],
+        ];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $pairs
+     */
+    private function storePairs(array $pairs): void
+    {
+        Cache::put($this->pairsCacheKey(), $pairs, now()->addHours(2));
+    }
+
+    /**
+     * Remove from the cached scan results the pairs matching the callback.
+     */
+    private function forgetPairs(callable $matches): void
+    {
+        $pairs = Cache::get($this->pairsCacheKey());
+
+        if ($pairs === null) {
+            return;
+        }
+
+        $this->storePairs(array_values(array_filter($pairs, fn (array $pair) => ! $matches($pair))));
     }
 
     /** Minimal data stored in $pairs to keep Livewire payload small. */
@@ -225,23 +284,18 @@ class FamilyDuplicates extends Component
     public function render()
     {
         $cachedPairs = Cache::get($this->pairsCacheKey());
-
-        if ($cachedPairs === null) {
-            $pairs = null;
-        } else {
-            $dismissed = $this->dismissedKeys;
-            $pairs = collect($cachedPairs)->filter(function ($pair) use ($dismissed) {
-                $key = $pair['familyA']['id'].'_'.$pair['familyB']['id'];
-
-                return ! in_array($key, $dismissed);
-            })->values();
-        }
+        $pairs = $cachedPairs === null ? null : collect($cachedPairs);
 
         // Retrieve cached full family data — loaded once in openMerge(), not re-queried on every render.
         $modalPair = $this->showMergeModal
             ? Cache::get($this->modalCacheKey())
             : null;
 
-        return view('livewire.admin.family-duplicates', compact('pairs', 'modalPair'));
+        $dismissedCount = FamilyDuplicateDismissal::count();
+        $dismissals = $this->showDismissed
+            ? FamilyDuplicateDismissal::with(['familyA', 'familyB', 'user'])->latest()->get()
+            : collect();
+
+        return view('livewire.admin.family-duplicates', compact('pairs', 'modalPair', 'dismissedCount', 'dismissals'));
     }
 }

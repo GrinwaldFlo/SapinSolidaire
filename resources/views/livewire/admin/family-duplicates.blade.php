@@ -63,7 +63,7 @@
                             <button wire:click="openMerge('{{ $aId }}', '{{ $bId }}')" class="btn-confirm">
                                 Fusionner
                             </button>
-                            <button wire:click="dismissPair('{{ $aId }}', '{{ $bId }}')" class="btn-secondary">
+                            <button wire:click="dismissPair('{{ $aId }}', '{{ $bId }}')" class="btn-secondary" title="Ne plus proposer cette paire lors des prochaines analyses">
                                 Ignorer
                             </button>
                         </div>
@@ -97,6 +97,54 @@
             @endforeach
         </div>
     @endif
+
+    {{-- Ignored pairs (undo "Ignorer") --}}
+    <div class="table-container">
+        <div class="card-sm section-header">
+            <h2 class="section-title">Paires ignorées ({{ $dismissedCount }})</h2>
+            @if($dismissedCount > 0)
+                <button wire:click="$toggle('showDismissed')" class="btn-secondary btn-sm">
+                    {{ $showDismissed ? 'Masquer' : 'Afficher' }}
+                </button>
+            @endif
+        </div>
+
+        @if($showDismissed && $dismissals->isNotEmpty())
+            <table class="table-full">
+                <thead class="table-head">
+                    <tr>
+                        <th class="table-header">Famille A</th>
+                        <th class="table-header">Famille B</th>
+                        <th class="table-header">Ignorée le</th>
+                        <th class="table-header"></th>
+                    </tr>
+                </thead>
+                <tbody class="table-divider">
+                    @foreach($dismissals as $dismissal)
+                        <tr wire:key="dismissal-{{ $dismissal->id }}">
+                            @foreach([$dismissal->familyA, $dismissal->familyB] as $f)
+                                <td class="table-cell">
+                                    {{ $f->first_name }} {{ $f->last_name }}
+                                    <div class="cell-subtext">{{ $f->email }}</div>
+                                </td>
+                            @endforeach
+                            <td class="table-cell-muted">
+                                {{ $dismissal->created_at->format('d.m.Y H:i') }}
+                                @if($dismissal->user)
+                                    <div class="cell-subtext">par {{ $dismissal->user->name }}</div>
+                                @endif
+                            </td>
+                            <td class="table-cell">
+                                <button wire:click="restorePair('{{ $dismissal->id }}')" class="btn-secondary btn-sm" title="Proposer de nouveau cette paire comme doublon potentiel">
+                                    Restaurer
+                                </button>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    </div>
 
     {{-- Merge Modal --}}
     @if($showMergeModal && $modalPair)

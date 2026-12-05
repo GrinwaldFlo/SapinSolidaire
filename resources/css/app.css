@@ -77,6 +77,11 @@ select:focus[data-flux-control] {
         @apply text-lg font-semibold text-gray-800 dark:text-white border-b border-gray-200 dark:border-zinc-600 pb-1;
     }
 
+    /* Title row of a section with an action button on the right (e.g. show / hide toggle) */
+    .section-header {
+        @apply flex items-center justify-between gap-4 flex-wrap;
+    }
+
     /* Form field label */
     .field-label {
         @apply block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1;
