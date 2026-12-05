@@ -7,6 +7,7 @@ use App\SystemTests\SystemTestPaths;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 /**
  * French HTML report of a system test run (storage/app/system-tests/rapport.html):
@@ -19,7 +20,7 @@ class SystemTestReport
     public function write(?CarbonInterface $startedAt = null, ?CarbonInterface $finishedAt = null, ?bool $cleaned = null): string
     {
         $scenarios = $this->scenarios();
-        $tests = $this->junitTests();
+        $tests = $this->linkTestsToScenarios($this->junitTests(), $scenarios);
         $requirements = $this->requirements($scenarios);
 
         $html = view('system-tests.report', [
@@ -89,6 +90,7 @@ class SystemTestReport
                     'title' => $event['title'],
                     'description' => $event['description'],
                     'group' => $event['group'],
+                    'test' => $event['test'] ?? null,
                     'status' => 'interrupted',
                     'reason' => null,
                     'steps' => [],
@@ -129,14 +131,33 @@ class SystemTestReport
         return collect($xml->xpath('//testcase') ?: [])->map(function (\SimpleXMLElement $case): array {
             $failure = $case->failure ?? $case->error ?? null;
 
+            $name = str_replace('__pest_evaluable_', '', (string) $case['name']);
+
             return [
-                'name' => str_replace('__pest_evaluable_', '', (string) $case['name']),
-                'file' => str_replace(base_path().'/', '', (string) $case['file']),
+                'name' => $name,
+                // Pest prefixes the description of it() tests with "it "
+                'label' => preg_replace('/^it\s+/u', '', $name),
+                // JUnit file attribute is "path::test name": keep the path only
+                'file' => Str::before(str_replace(base_path().'/', '', (string) $case['file']), '::'),
                 'time' => (float) $case['time'],
                 'status' => $failure !== null && $failure->count() > 0 ? 'failed' : (isset($case->skipped) ? 'skipped' : 'passed'),
                 'message' => $failure !== null ? trim((string) $failure) : null,
             ];
         });
+    }
+
+    /**
+     * Add to each test the id of the scenario it ran (anchor of its details), when known.
+     *
+     * @param  Collection<int, array<string, mixed>>  $tests
+     * @param  Collection<string, array<string, mixed>>  $scenarios
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function linkTestsToScenarios(Collection $tests, Collection $scenarios): Collection
+    {
+        $scenarioIds = $scenarios->whereNotNull('test')->pluck('id', 'test');
+
+        return $tests->map(fn (array $test): array => [...$test, 'scenario' => $scenarioIds[$test['name']] ?? null]);
     }
 
     /**

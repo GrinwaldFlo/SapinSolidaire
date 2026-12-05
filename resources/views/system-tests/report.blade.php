@@ -140,7 +140,12 @@
         <tbody>
         @forelse($tests as $test)
             <tr>
-                <td>{{ $test['name'] }}
+                <td>
+                    @if($test['scenario'])
+                        <a href="#{{ $test['scenario'] }}">{{ $test['label'] }}</a>
+                    @else
+                        {{ $test['label'] }}
+                    @endif
                     @if($test['message'])
                         <div class="error">{{ \Illuminate\Support\Str::limit($test['message'], 1500) }}</div>
                     @endif

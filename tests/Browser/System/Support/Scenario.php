@@ -42,6 +42,8 @@ final class Scenario
             'title' => $title,
             'description' => $description,
             'group' => $group,
+            // Name of the Pest test in the JUnit log: links the report's test list to the scenario
+            'test' => test()->getPrintableTestCaseMethodName(),
         ]);
 
         return self::$current;

@@ -657,7 +657,7 @@ it('LIM-15 : doublons de familles signalés, ignorés, restaurés et fusionnés'
         [$aId, $bId] = FamilyDuplicateDismissal::orderedIds($existing->model()->id, $duplicate->model()->id);
         $query->where('family_a_id', $aId)->where('family_b_id', $bId);
     })->exists();
-    $scan = function (StaffActor $admin) use ($existing, $scanTimeoutMs): void {
+    $scan = function (StaffActor $admin) use ($scanTimeoutMs): void {
         $admin->open('/admin/doublons', 'Détection de doublons')
             ->browser->clickButton('Analyser les familles')
             ->see('paire(s) suspecte(s) trouvée(s)', $scanTimeoutMs);
