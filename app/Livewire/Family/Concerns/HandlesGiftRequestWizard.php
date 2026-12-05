@@ -31,14 +31,8 @@ trait HandlesGiftRequestWizard
 
             $this->recordFunnelStep(RegistrationFunnelCounter::STEP_PROOF_COMPLETED);
         } elseif (($childIndex = $this->getFamilyFormCurrentChildIndex()) !== null) {
-            $this->validateChild($childIndex, true);
-            $this->validateChildrenDuplicates();
-
-            $childFields = ['first_name', 'gender', 'birth_year', 'gift', 'shoe_size', 'height'];
-            foreach ($childFields as $field) {
-                if (isset($this->fieldErrors["children.{$childIndex}.{$field}"])) {
-                    return;
-                }
+            if (! $this->validateWizardChild($childIndex)) {
+                return;
             }
         }
 
@@ -91,7 +85,7 @@ trait HandlesGiftRequestWizard
     public function addChildAndContinue(): void
     {
         $currentChildIndex = $this->getFamilyFormCurrentChildIndex();
-        if ($currentChildIndex === null || ! $this->isChildValidForWizardStep($currentChildIndex)) {
+        if ($currentChildIndex === null || ! $this->validateWizardChild($currentChildIndex)) {
             return;
         }
 
@@ -153,64 +147,18 @@ trait HandlesGiftRequestWizard
         return 3 + ($this->proofOfHabitationEnabled ? 1 : 0) + count($this->children);
     }
 
-    public function isChildComplete(int $index): bool
+    /**
+     * Validate the child of the current wizard page and show its errors: the page buttons
+     * stay enabled, so the family always learns why it cannot continue.
+     */
+    protected function validateWizardChild(int $index): bool
     {
-        $child = $this->children[$index] ?? null;
-        if (! $child) {
-            return false;
-        }
+        $this->validateChild($index, true);
+        $this->validateChildrenDuplicates();
 
-        if (empty($child['first_name']) || empty($child['gender']) || empty($child['birth_year']) || empty($child['gift'])) {
-            return false;
-        }
-
-        if ($this->isShoeGift((string) ($child['gift'] ?? '')) && empty($child['shoe_size'])) {
-            return false;
-        }
-
-        if ($this->isSizedGift((string) ($child['gift'] ?? '')) && empty($child['height'])) {
-            return false;
-        }
-
-        return true;
-    }
-
-    public function isChildValidForWizardStep(int $index): bool
-    {
-        $child = $this->children[$index] ?? null;
-        if (! $child) {
-            return false;
-        }
-
-        if (! ($child['can_modify'] ?? true)) {
-            return true;
-        }
-
-        if (! $this->isChildComplete($index)) {
-            return false;
-        }
-
-        $birthYear = (int) ($child['birth_year'] ?? 0);
-        $currentYear = (int) date('Y');
-        $minBirthYear = $currentYear - $this->maxChildAge;
-
-        if ($birthYear < $minBirthYear || $birthYear > $currentYear) {
-            return false;
-        }
-
-        if ($this->isForbiddenGift((string) ($child['gift'] ?? ''))) {
-            return false;
-        }
-
-        $targetKey = mb_strtolower(trim((string) ($child['first_name'] ?? ''))).'|'.$birthYear.'|'.((string) ($child['gender'] ?? ''));
-        $occurrences = 0;
-        foreach ($this->children as $existingChild) {
-            $existingKey = mb_strtolower(trim((string) ($existingChild['first_name'] ?? ''))).'|'.((string) ($existingChild['birth_year'] ?? '')).'|'.((string) ($existingChild['gender'] ?? ''));
-            if ($existingKey === $targetKey) {
-                $occurrences++;
-                if ($occurrences > 1) {
-                    return false;
-                }
+        foreach (self::CHILD_FIELDS as $field) {
+            if (isset($this->fieldErrors["children.{$index}.{$field}"])) {
+                return false;
             }
         }
 
