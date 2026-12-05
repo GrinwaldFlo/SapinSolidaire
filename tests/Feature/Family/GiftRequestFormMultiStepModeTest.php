@@ -110,3 +110,118 @@ test('multi step mode shows a notice and disabled fields for a child that cannot
         ->assertSee('Cet enfant ne peut plus être modifié ('.Child::statusLabels()[Child::STATUS_PRINTED].')')
         ->assertSeeHtml('disabled');
 });
+
+/** Opens the wizard on the page of the first child (no proof of habitation: step 3). */
+function wizardOnFirstChildPage(EmailToken $emailToken): \Livewire\Features\SupportTesting\Testable
+{
+    Setting::setValue(Setting::FAMILY_FORM_MULTI_STEP_ENABLED, '1');
+
+    return Livewire::test(GiftRequestForm::class, ['token' => $emailToken->token])
+        ->call('acceptConsecutiveYears')
+        ->call('acceptPickupCommitment')
+        ->call('acceptCity')
+        ->set('firstName', 'Jean')
+        ->set('lastName', 'Dupont')
+        ->set('streetName', 'Rue de Test')
+        ->set('houseNo', '1')
+        ->set('postalCode', '1000')
+        ->set('city', 'Lausanne')
+        ->set('phone', '+41791234567')
+        ->call('nextFamilyFormStep')
+        ->call('setAnonymousChoice', true)
+        ->assertSet('familyFormCurrentStep', 3);
+}
+
+test('birth year field is a text input with a numeric keypad, not a number input', function () {
+    // Safari empties a number input holding "12.10.2020": the server never saw the typed value
+    wizardOnFirstChildPage($this->emailToken)
+        ->assertSeeHtml('type="text" inputmode="numeric" autocomplete="off" wire:model="children.0.birth_year"')
+        ->assertDontSeeHtml('type="number" wire:model="children.0.birth_year"');
+});
+
+test('child page buttons stay enabled while the child is incomplete', function () {
+    wizardOnFirstChildPage($this->emailToken)
+        ->assertSeeHtml('wire:click="nextFamilyFormStep"')
+        ->assertDontSeeHtml('cursor-not-allowed');
+});
+
+test('continuing with an incomplete child shows the missing fields', function () {
+    wizardOnFirstChildPage($this->emailToken)
+        ->set('children.0.first_name', 'Sercan')
+        ->set('children.0.gender', 'boy')
+        ->set('children.0.gift', 'Lego')
+        ->call('nextFamilyFormStep')
+        ->assertSet('familyFormCurrentStep', 3)
+        ->assertSee('L\'année de naissance est obligatoire.');
+});
+
+test('a birth year typed as a full date keeps only its year', function (string $typed) {
+    wizardOnFirstChildPage($this->emailToken)
+        ->set('children.0.first_name', 'Sercan')
+        ->set('children.0.gender', 'boy')
+        ->set('children.0.birth_year', $typed)
+        ->set('children.0.gift', 'Lego')
+        ->call('validateChild', 0)
+        ->assertSet('children.0.birth_year', '2020')
+        ->call('nextFamilyFormStep')
+        ->assertSet('familyFormCurrentStep', 4)
+        ->assertSee('Résumé');
+})->with(['12.10.2020', '12/10/2020', '1.2.2020', '2020-10-12', ' 2020 ']);
+
+test('a birth year that is not a 4 digit year is refused with an explanation', function (string $typed) {
+    wizardOnFirstChildPage($this->emailToken)
+        ->set('children.0.first_name', 'Sercan')
+        ->set('children.0.gender', 'boy')
+        ->set('children.0.birth_year', $typed)
+        ->set('children.0.gift', 'Lego')
+        ->call('validateChild', 0)
+        ->assertSee('Indiquez uniquement l\'année de naissance sur 4 chiffres (par exemple 2020).')
+        ->call('nextFamilyFormStep')
+        ->assertSet('familyFormCurrentStep', 3);
+})->with(['20', '2020.5', 'octobre 2020', '12.10.20']);
+
+test('adding another child with an invalid current child shows its errors and stays on the page', function () {
+    wizardOnFirstChildPage($this->emailToken)
+        ->set('children.0.first_name', 'Sercan')
+        ->set('children.0.gender', 'boy')
+        ->set('children.0.birth_year', 'abc')
+        ->set('children.0.gift', 'Lego')
+        ->call('addChildAndContinue')
+        ->assertSet('familyFormCurrentStep', 3)
+        ->assertCount('children', 1)
+        ->assertSee('Indiquez uniquement l\'année de naissance sur 4 chiffres (par exemple 2020).');
+});
+
+test('adding another child after a full date birth year opens the next child page', function () {
+    wizardOnFirstChildPage($this->emailToken)
+        ->set('children.0.first_name', 'Sercan')
+        ->set('children.0.gender', 'boy')
+        ->set('children.0.birth_year', '12.10.2020')
+        ->set('children.0.gift', 'Lego')
+        ->call('addChildAndContinue')
+        ->assertSet('children.0.birth_year', '2020')
+        ->assertCount('children', 2)
+        ->assertSet('familyFormCurrentStep', 4);
+});
+
+test('a full date birth year is saved as its year on the single page form', function () {
+    Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
+        ->call('acceptConsecutiveYears')
+        ->call('acceptPickupCommitment')
+        ->call('acceptCity')
+        ->set('firstName', 'Jean')
+        ->set('lastName', 'Dupont')
+        ->set('streetName', 'Rue de Test')
+        ->set('houseNo', '1')
+        ->set('postalCode', '1000')
+        ->set('city', 'Lausanne')
+        ->set('phone', '+41791234567')
+        ->set('children.0.first_name', 'Sercan')
+        ->set('children.0.gender', 'boy')
+        ->set('children.0.birth_year', '12.10.2020')
+        ->set('children.0.gift', 'Lego')
+        ->call('submit')
+        ->assertSet('fieldErrors', []);
+
+    expect(Child::where('first_name', 'Sercan')->value('birth_year'))->toBe(2020);
+});

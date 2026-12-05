@@ -439,8 +439,7 @@
                                 <div>
                                     <label class="field-label">Année de naissance *</label>
                                     @php $birthYearKey = "children.{$index}.birth_year"; @endphp
-                                    <input type="number" wire:model="children.{{ $index }}.birth_year" wire:blur="validateChild({{ $index }})"
-                                        min="{{ date('Y') - $maxChildAge }}" max="{{ date('Y') }}"
+                                    <input type="text" inputmode="numeric" autocomplete="off" wire:model="children.{{ $index }}.birth_year" wire:blur="validateChild({{ $index }})"
                                         class="{{ (isset($fieldErrors[$birthYearKey]) && in_array("children.{$index}.birth_year", $touchedFields)) || $errors->has($birthYearKey) ? 'field-input-error' : 'field-input' }}"
                                         {{ !($child['can_modify'] ?? true) ? 'disabled' : '' }}>
                                     <p class="mt-1 text-xs text-muted">

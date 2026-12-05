@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Storage;
 
 trait HandlesGiftRequestShared
 {
+    /** Child fields validated by validateChild(). */
+    protected const CHILD_FIELDS = ['first_name', 'gender', 'birth_year', 'gift', 'shoe_size', 'height'];
+
     protected function loadChildrenFromRequest(): void
     {
         $this->children = [];
@@ -306,10 +309,11 @@ trait HandlesGiftRequestShared
             return;
         }
 
+        $child['birth_year'] = $this->children[$index]['birth_year'] = $this->normalizeBirthYear($child['birth_year'] ?? '');
+
         $shouldShowRequiredErrors = $forceRequired || (! $this->familyFormMultiStepEnabled && $this->hasAttemptedSubmit);
 
-        $fields = ['first_name', 'gender', 'birth_year', 'gift', 'shoe_size', 'height'];
-        foreach ($fields as $field) {
+        foreach (self::CHILD_FIELDS as $field) {
             if ($shouldShowRequiredErrors || ! empty($child[$field])) {
                 $this->touchField("children.{$index}.{$field}");
             }
@@ -334,10 +338,12 @@ trait HandlesGiftRequestShared
         $currentYear = (int) date('Y');
         $minBirthYear = $currentYear - $this->maxChildAge;
 
-        if (empty($child['birth_year']) || ! is_numeric($child['birth_year'])) {
+        if ($child['birth_year'] === '') {
             if ($shouldShowRequiredErrors) {
                 $this->fieldErrors["children.{$index}.birth_year"] = ['L\'année de naissance est obligatoire.'];
             }
+        } elseif (! preg_match('/^\d{4}$/', $child['birth_year'])) {
+            $this->fieldErrors["children.{$index}.birth_year"] = ['Indiquez uniquement l\'année de naissance sur 4 chiffres (par exemple 2020).'];
         } elseif ((int) $child['birth_year'] < $minBirthYear) {
             $this->fieldErrors["children.{$index}.birth_year"] = ["L'enfant doit avoir au maximum {$this->maxChildAge} ans au 31.12.{$currentYear} (année de naissance minimum : {$minBirthYear})."];
         } elseif ((int) $child['birth_year'] > $currentYear) {
@@ -373,6 +379,22 @@ trait HandlesGiftRequestShared
         }
 
         $this->validateChildrenDuplicates();
+    }
+
+    /**
+     * Keep only the year of a birth year typed as a full date (12.10.2020, 12/10/2020,
+     * 2020-10-12). Any other value is returned trimmed and validateChild() rejects it.
+     */
+    protected function normalizeBirthYear(mixed $value): string
+    {
+        $value = trim((string) $value);
+
+        if (preg_match('/^\d{1,2}\s*[.\/-]\s*\d{1,2}\s*[.\/-]\s*(\d{4})$/', $value, $matches)
+            || preg_match('/^(\d{4})-\d{1,2}-\d{1,2}$/', $value, $matches)) {
+            return $matches[1];
+        }
+
+        return $value;
     }
 
     public function validateChildrenDuplicates(): void

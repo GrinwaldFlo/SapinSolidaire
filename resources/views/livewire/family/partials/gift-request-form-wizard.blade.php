@@ -300,7 +300,7 @@
 
                     <div>
                         <label class="field-label">Année de naissance *</label>
-                        <input type="number" wire:model="children.{{ $currentChildIndex }}.birth_year" wire:blur="validateChild({{ $currentChildIndex }})" min="{{ date('Y') - $maxChildAge }}" max="{{ date('Y') }}" class="{{ isset($fieldErrors[$birthYearKey]) ? 'field-input-error' : 'field-input' }}" {{ !($child['can_modify'] ?? true) ? 'disabled' : '' }}>
+                        <input type="text" inputmode="numeric" autocomplete="off" wire:model="children.{{ $currentChildIndex }}.birth_year" wire:blur="validateChild({{ $currentChildIndex }})" class="{{ isset($fieldErrors[$birthYearKey]) ? 'field-input-error' : 'field-input' }}" {{ !($child['can_modify'] ?? true) ? 'disabled' : '' }}>
                         @if(isset($fieldErrors[$birthYearKey]))
                             <p class="field-error">{{ collect($fieldErrors[$birthYearKey])->first() }}</p>
                         @endif
@@ -362,7 +362,6 @@
                 @php
                     $currentChildIndex = $this->getFamilyFormCurrentChildIndex();
                     $isLastChild = $currentChildIndex !== null && $currentChildIndex === count($children) - 1;
-                    $canProceedFromChildStep = $currentChildIndex !== null && $this->isChildValidForWizardStep($currentChildIndex);
                 @endphp
                 @if($this->isFamilyFormOnFamilyStep())
                     <button type="button" wire:click="nextFamilyFormStep" class="btn-primary">
@@ -381,8 +380,7 @@
                             <button
                                 type="button"
                                 wire:click="addChildAndContinue"
-                                class="btn-secondary w-full py-3 {{ !$canProceedFromChildStep ? 'opacity-50 cursor-not-allowed' : '' }}"
-                                {{ !$canProceedFromChildStep ? 'disabled' : '' }}
+                                class="btn-secondary w-full py-3"
                             >
                                 Ajouter un autre enfant
                             </button>
@@ -390,8 +388,7 @@
                         <button
                             type="button"
                             wire:click="nextFamilyFormStep"
-                            class="btn-primary {{ !$canProceedFromChildStep ? '!bg-gray-400 dark:!bg-gray-600 cursor-not-allowed' : '' }}"
-                            {{ !$canProceedFromChildStep ? 'disabled' : '' }}
+                            class="btn-primary"
                         >
                             Valider et voir le résumé
                         </button>
@@ -399,8 +396,7 @@
                         <button
                             type="button"
                             wire:click="nextFamilyFormStep"
-                            class="btn-primary {{ !$canProceedFromChildStep ? '!bg-gray-400 dark:!bg-gray-600 cursor-not-allowed' : '' }}"
-                            {{ !$canProceedFromChildStep ? 'disabled' : '' }}
+                            class="btn-primary"
                         >
                             Enfant suivant
                         </button>

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Child;
 use App\Models\Family;
+use App\Models\FamilyDuplicateDismissal;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +13,7 @@ class FamilyDuplicateService
     /**
      * Find all duplicate pairs sorted by descending score.
      * Returns a collection of arrays: ['familyA' => Family, 'familyB' => Family, 'score' => int, 'details' => array]
+     * Pairs dismissed by an admin (FamilyDuplicateDismissal) are left out.
      */
     public function findDuplicates(float $threshold = 40.0): Collection
     {
@@ -23,25 +25,49 @@ class FamilyDuplicateService
         $list = $families->values();
         $count = $list->count();
         $pairs = collect();
+        $dismissed = FamilyDuplicateDismissal::dismissedPairKeys();
 
         for ($i = 0; $i < $count; $i++) {
             for ($j = $i + 1; $j < $count; $j++) {
                 $a = $list[$i];
                 $b = $list[$j];
-                $result = $this->score($a, $b);
 
-                if ($result['score'] >= $threshold) {
-                    $pairs->push([
-                        'familyA' => $a,
-                        'familyB' => $b,
-                        'score' => $result['score'],
-                        'details' => $result['details'],
-                    ]);
+                if (isset($dismissed[FamilyDuplicateDismissal::pairKey($a->id, $b->id)])) {
+                    continue;
+                }
+
+                $pair = $this->buildPair($a, $b);
+
+                if ($pair['score'] >= $threshold) {
+                    $pairs->push($pair);
                 }
             }
         }
 
         return $pairs->sortByDesc('score')->values();
+    }
+
+    /**
+     * Score one pair of families, in the same shape as the pairs of findDuplicates().
+     */
+    public function scorePair(Family $a, Family $b): array
+    {
+        $a->loadMissing('giftRequests.children');
+        $b->loadMissing('giftRequests.children');
+
+        return $this->buildPair($a, $b);
+    }
+
+    private function buildPair(Family $a, Family $b): array
+    {
+        $result = $this->score($a, $b);
+
+        return [
+            'familyA' => $a,
+            'familyB' => $b,
+            'score' => $result['score'],
+            'details' => $result['details'],
+        ];
     }
 
     /**
