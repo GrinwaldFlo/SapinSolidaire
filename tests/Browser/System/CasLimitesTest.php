@@ -35,7 +35,7 @@ beforeEach(function () {
 
 it('LIM-01 : correction demandée pour une famille, puis corrigée et revalidée', function () {
     $scenario = Scenario::start('LIM-01', 'Correction demandée pour une famille',
-        'Le validateur demande une correction : la famille reçoit le motif et un nouveau lien, corrige son téléphone, '
+        'Le validateur demande une correction : la famille reçoit le motif et son lien (le même, encore valable), corrige son téléphone, '
         .'la demande revient dans la file de validation et est validée.', EDGE_CASES_GROUP);
     $family = TestFamily::make('lim01-correction', 'Carla', 'Sapintest-Correction', [TestChild::girl('Mia', 6, 'Puzzle')]);
     $comment = 'Le numéro de téléphone ne répond pas, merci de le vérifier.';
@@ -53,16 +53,15 @@ it('LIM-01 : correction demandée pour une famille, puis corrigée et revalidée
         return $admin;
     });
 
-    $scenario->step("La famille reçoit l'e-mail de correction avec le motif et un nouveau lien (l'ancien n'est plus valable)", ['EXI-MAI-02', 'EXI-LIE-03', 'EXI-MAI-06'], function () use ($family, $comment) {
+    $scenario->step("La famille reçoit l'e-mail de correction avec le motif et le même lien, valable 4 jours à partir de l'envoi", ['EXI-MAI-02', 'EXI-LIE-03', 'EXI-MAI-06'], function () use ($family, $comment) {
         $mail = Mailbox::latestFor($family->email, 'nécessite une correction')->assertContains('Motif', $comment);
         $firstLink = Mailbox::for($family->email)->first()->formLink();
 
-        expect($mail->formLink())->not->toBe($firstLink)
-            ->and(EmailToken::where('email', $family->email)->count())->toBe(1);
-        BrowserSession::open($firstLink)->see('Lien invalide ou expiré');
+        expect($mail->formLink())->toBe($firstLink)
+            ->and(EmailToken::where('email', $family->email)->sole()->expires_at->greaterThan(now()->addDays(EmailToken::VALIDITY_DAYS)->subMinute()))->toBeTrue();
     });
 
-    $scenario->step('La famille ouvre le nouveau lien, retrouve sa demande et corrige son téléphone', ['EXI-FOR-01', 'EXI-FOR-12'], function () use ($family) {
+    $scenario->step('La famille ouvre le lien, retrouve sa demande et corrige son téléphone', ['EXI-FOR-01', 'EXI-FOR-12'], function () use ($family) {
         (new FamilyActor($family))->openLinkFromLatestMail()->modifyRequest(['#phoneWizard' => '078 765 43 21']);
 
         expect(StaffActor::requestStatus($family))->toBe(GiftRequest::STATUS_PENDING)
@@ -210,7 +209,7 @@ it('LIM-04 : limites et expiration des liens d\'accès', function () {
         $actor->requestAccessLink();
         expect(Mailbox::countFor($family->email))->toBe(2)
             ->and(Mailbox::latestFor($family->email)->formLink())->toBe($firstLink)
-            ->and(App\Models\EmailToken::where('email', $family->email)->sole()->expires_at->greaterThan(now()->addDays(4)->subMinute()))->toBeTrue();
+            ->and(EmailToken::where('email', $family->email)->sole()->expires_at->greaterThan(now()->addDays(EmailToken::VALIDITY_DAYS)->subMinute()))->toBeTrue();
         BrowserSession::open($firstLink)->see('Conditions');
     });
 

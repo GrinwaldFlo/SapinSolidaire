@@ -76,7 +76,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 |---|---|
 | EXI-VAF-01 | La validation des familles est un processus séparé, sur sa propre page : les familles en attente sont présentées une à une, par ordre de dernière modification, avec le nombre de familles en attente. |
 | EXI-VAF-02 | Le validateur peut valider la famille ; la famille suivante s'affiche. |
-| EXI-VAF-03 | Le validateur peut demander une correction avec un commentaire (10 caractères au moins) : la demande passe « Refusé » et la famille reçoit un e-mail avec le motif et un nouveau lien. |
+| EXI-VAF-03 | Le validateur peut demander une correction avec un commentaire (10 caractères au moins) : la demande passe « Refusé » et la famille reçoit un e-mail avec le motif et son lien d'accès (voir EXI-LIE-03). |
 | EXI-VAF-04 | Le validateur peut refuser définitivement avec un commentaire : la famille reçoit un e-mail, elle est exclue et ses enfants non imprimés sont refusés définitivement. |
 | EXI-VAF-05 | Les doublons potentiels (familles ressemblantes) sont signalés pendant la validation. |
 | EXI-VAF-06 | Deux validateurs ne traitent pas la même famille en même temps (verrou). |
@@ -87,7 +87,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 |---|---|
 | EXI-VAE-01 | La validation des enfants (cadeaux) est un processus séparé, sur une autre page : elle ne présente que les familles déjà validées ayant des enfants en attente. |
 | EXI-VAE-02 | Pour chaque enfant en attente : valider, demander une correction ou refuser ; un commentaire est obligatoire pour une correction ou un refus ; au moins une décision est nécessaire. |
-| EXI-VAE-03 | Les commentaires de correction et de refus des enfants sont réunis dans un seul e-mail de correction, avec un nouveau lien ; la famille reste validée. |
+| EXI-VAE-03 | Les commentaires de correction et de refus des enfants sont réunis dans un seul e-mail de correction, avec le lien d'accès (voir EXI-LIE-03) ; la famille reste validée. |
 | EXI-VAE-04 | Si la famille modifie sa demande pendant la validation, les décisions ne sont pas enregistrées. |
 
 ## Cartes cadeaux
@@ -135,7 +135,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 
 | Exigence | Description |
 |---|---|
-| EXI-RLC-01 | L'administrateur peut renvoyer une demande de correction aux familles et enfants « Refusé » (même commentaire, nouveau lien). |
+| EXI-RLC-01 | L'administrateur peut renvoyer une demande de correction aux familles et enfants « Refusé » (même commentaire, lien d'accès valable 4 jours à partir de l'envoi). |
 | EXI-RLC-02 | L'administrateur peut relancer les adresses qui ont demandé un lien sans s'inscrire ; un lien déjà ouvert ou relancé récemment ne peut pas être relancé. |
 
 ## Doublons de familles
@@ -170,7 +170,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | Exigence | Description |
 |---|---|
 | EXI-MAI-01 | E-mail « lien d'accès » : lien vers le formulaire et durée de validité de 4 jours. |
-| EXI-MAI-02 | E-mail « correction » : motif du validateur et nouveau lien pour modifier la demande. |
+| EXI-MAI-02 | E-mail « correction » : motif du validateur et lien d'accès (voir EXI-LIE-03) pour modifier la demande. |
 | EXI-MAI-03 | E-mail « refus définitif » : motif du validateur, sans lien vers le formulaire. |
 | EXI-MAI-04 | E-mail « demande complète » : nom de la famille et enfants concernés. |
 | EXI-MAI-05 | E-mail « cadeaux prêts » : nom de la famille, date et heure du créneau, adresse de retrait, rappels et coordonnées du responsable. |
