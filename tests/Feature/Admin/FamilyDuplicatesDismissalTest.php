@@ -169,3 +169,20 @@ it('does not put back a restored pair below the threshold', function () {
     expect(FamilyDuplicateDismissal::count())->toBe(0)
         ->and($component->viewData('pairs'))->toHaveCount(3);
 });
+
+it('ignores the pair from the merge modal and closes it', function () {
+    $component = Livewire::actingAs($this->admin)
+        ->test(FamilyDuplicates::class)
+        ->call('scan')
+        ->assertSee('Fusionner…')
+        ->call('openMerge', $this->familyA->id, $this->familyB->id)
+        ->assertSet('showMergeModal', true)
+        ->call('dismissCurrentPair')
+        ->assertSet('showMergeModal', false)
+        ->assertSet('familyAId', null);
+
+    expect(FamilyDuplicateDismissal::count())->toBe(1)
+        ->and(FamilyDuplicateDismissal::first()->user_id)->toBe($this->admin->id)
+        ->and($component->viewData('pairs'))->toHaveCount(2)
+        ->and(Family::count())->toBe(3);
+});

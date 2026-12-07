@@ -4,6 +4,7 @@ use App\Models\AdminActionLog;
 use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
+use App\Models\FamilyDuplicateDismissal;
 use App\Models\GiftRequest;
 use App\Models\Role;
 use App\Models\Season;
@@ -34,7 +35,7 @@ beforeEach(function () {
 
 it('LIM-01 : correction demandée pour une famille, puis corrigée et revalidée', function () {
     $scenario = Scenario::start('LIM-01', 'Correction demandée pour une famille',
-        'Le validateur demande une correction : la famille reçoit le motif et un nouveau lien, corrige son téléphone, '
+        'Le validateur demande une correction : la famille reçoit le motif et son lien (le même, encore valable), corrige son téléphone, '
         .'la demande revient dans la file de validation et est validée.', EDGE_CASES_GROUP);
     $family = TestFamily::make('lim01-correction', 'Carla', 'Sapintest-Correction', [TestChild::girl('Mia', 6, 'Puzzle')]);
     $comment = 'Le numéro de téléphone ne répond pas, merci de le vérifier.';
@@ -52,16 +53,15 @@ it('LIM-01 : correction demandée pour une famille, puis corrigée et revalidée
         return $admin;
     });
 
-    $scenario->step("La famille reçoit l'e-mail de correction avec le motif et un nouveau lien (l'ancien n'est plus valable)", ['EXI-MAI-02', 'EXI-LIE-03', 'EXI-MAI-06'], function () use ($family, $comment) {
+    $scenario->step("La famille reçoit l'e-mail de correction avec le motif et le même lien, valable 4 jours à partir de l'envoi", ['EXI-MAI-02', 'EXI-LIE-03', 'EXI-MAI-06'], function () use ($family, $comment) {
         $mail = Mailbox::latestFor($family->email, 'nécessite une correction')->assertContains('Motif', $comment);
         $firstLink = Mailbox::for($family->email)->first()->formLink();
 
-        expect($mail->formLink())->not->toBe($firstLink)
-            ->and(EmailToken::where('email', $family->email)->count())->toBe(1);
-        BrowserSession::open($firstLink)->see('Lien invalide ou expiré');
+        expect($mail->formLink())->toBe($firstLink)
+            ->and(EmailToken::where('email', $family->email)->sole()->expires_at->greaterThan(now()->addDays(EmailToken::VALIDITY_DAYS)->subMinute()))->toBeTrue();
     });
 
-    $scenario->step('La famille ouvre le nouveau lien, retrouve sa demande et corrige son téléphone', ['EXI-FOR-01', 'EXI-FOR-12'], function () use ($family) {
+    $scenario->step('La famille ouvre le lien, retrouve sa demande et corrige son téléphone', ['EXI-FOR-01', 'EXI-FOR-12'], function () use ($family) {
         (new FamilyActor($family))->openLinkFromLatestMail()->modifyRequest(['#phoneWizard' => '078 765 43 21']);
 
         expect(StaffActor::requestStatus($family))->toBe(GiftRequest::STATUS_PENDING)
@@ -183,7 +183,7 @@ it('LIM-03 : refus définitif d\'une famille', function () {
 
 it('LIM-04 : limites et expiration des liens d\'accès', function () {
     $scenario = Scenario::start('LIM-04', "Limites et expiration des liens d'accès",
-        "Une seconde demande immédiate est refusée, un nouveau lien remplace l'ancien et un lien de plus de 48 heures n'est plus valable.", EDGE_CASES_GROUP);
+        "Une seconde demande immédiate est refusée, une nouvelle demande renvoie le même lien en repoussant son expiration et un lien de plus de 4 jours n'est plus valable.", EDGE_CASES_GROUP);
     $family = TestFamily::make('lim04-lien', 'Fanny', 'Sapintest-Lien', [TestChild::girl('Lou', 3, 'Peluche')]);
 
     $actor = $scenario->step('Saison ouverte, la famille demande un lien', ['EXI-LIE-01'], function () use ($family) {
@@ -201,22 +201,23 @@ it('LIM-04 : limites et expiration des liens d\'accès', function () {
         expect(Mailbox::countFor($family->email))->toBe(1);
     });
 
-    $scenario->step("Plus tard, un nouveau lien remplace l'ancien", ['EXI-LIE-03'], function () use ($family, $actor) {
+    $scenario->step('Plus tard, une nouvelle demande renvoie le même lien, valable 4 jours à partir de cette demande', ['EXI-LIE-03'], function () use ($family, $actor) {
         $firstLink = Mailbox::latestFor($family->email)->formLink();
         config(['mail.rate_limit_seconds' => 1]);
         Illuminate\Support\Facades\RateLimiter::clear('email-request:'.$family->email);
 
         $actor->requestAccessLink();
-        expect(Mailbox::countFor($family->email))->toBe(2);
-        BrowserSession::open($firstLink)->see('Lien invalide ou expiré');
-        BrowserSession::open(Mailbox::latestFor($family->email)->formLink())->see('Conditions');
+        expect(Mailbox::countFor($family->email))->toBe(2)
+            ->and(Mailbox::latestFor($family->email)->formLink())->toBe($firstLink)
+            ->and(EmailToken::where('email', $family->email)->sole()->expires_at->greaterThan(now()->addDays(EmailToken::VALIDITY_DAYS)->subMinute()))->toBeTrue();
+        BrowserSession::open($firstLink)->see('Conditions');
     });
 
-    $scenario->step('Temps simulé : après 48 heures, le lien est expiré', ['EXI-LIE-02'], function () use ($family) {
+    $scenario->step('Temps simulé : après 4 jours, le lien est expiré', ['EXI-LIE-02'], function () use ($family) {
         TimeMachine::expireAccessLinks($family->email);
         BrowserSession::open(Mailbox::latestFor($family->email)->formLink())
             ->see('Lien invalide ou expiré')
-            ->see('Les liens expirent après 48 heures');
+            ->see('Les liens expirent 4 jours après la dernière demande');
     });
 
     $scenario->finish();
@@ -281,14 +282,20 @@ it('LIM-05 : contrôles du formulaire de demande', function () {
             ->see("Ce type de cadeau n'est pas autorisé")
             ->dontSee('Pointure')
             ->dontSee('Taille (cm)');
-        expect($actor->browser->script('() => document.evaluate("//button[contains(., \'Valider et voir le résumé\')]", document, null, 9, null).singleNodeValue.disabled'))->toBeTrue();
+
+        // The button stays clickable: the server refuses the step and keeps the child on screen
+        $actor->browser->clickButton('Valider et voir le résumé')
+            ->see("Ce type de cadeau n'est pas autorisé")
+            ->dontSee('Résumé');
     });
 
     $scenario->step('Des baskets demandent la pointure (mot-clé sans tenir compte des majuscules)', ['EXI-FOR-07'], function () use ($actor, $child) {
-        $actor->browser->fill($child('gift', 'live'), 'BASKETS de sport')->see('Pointure');
-        expect($actor->browser->script('() => document.evaluate("//button[contains(., \'Valider et voir le résumé\')]", document, null, 9, null).singleNodeValue.disabled'))->toBeTrue();
-        $actor->browser->fill($child('shoe_size'), '33');
-        expect($actor->browser->script('() => document.evaluate("//button[contains(., \'Valider et voir le résumé\')]", document, null, 9, null).singleNodeValue.disabled'))->toBeFalse();
+        $actor->browser->fill($child('gift', 'live'), 'BASKETS de sport')->see('Pointure')
+            ->clickButton('Valider et voir le résumé')
+            ->see('La pointure est obligatoire pour les chaussures.')
+            ->dontSee('Résumé');
+        $actor->browser->fill($child('shoe_size'), '33')
+            ->dontSee('La pointure est obligatoire pour les chaussures.');
     });
 
     $scenario->step('Un second enfant identique est signalé comme doublon', ['EXI-FOR-06'], function () use ($actor) {
@@ -619,7 +626,7 @@ it('LIM-14 : relances des corrections et des liens non utilisés', function () {
             ->clickAndConfirm('Envoyer la relance')
             ->see('Relance envoyée à 1 adresse(s)');
 
-        Mailbox::latestFor($silent->email, 'Rappel')->assertContains('48 heures');
+        Mailbox::latestFor($silent->email, 'Rappel')->assertContains('4 jours');
         expect(Mailbox::countFor($silent->email))->toBe(2);
     });
 
@@ -627,6 +634,103 @@ it('LIM-14 : relances des corrections et des liens non utilisés', function () {
         $admin->open('/admin/relances?tab=access-links', $silent->email);
         expect($admin->browser->script(sprintf('() => document.querySelector(\'input[value="%s"]\').disabled', $silent->email)))->toBeTrue()
             ->and($admin->browser->script(sprintf('() => document.querySelector(\'input[value="%s"]\').title', $silent->email)))->toContain('moins de 10 minutes');
+    });
+
+    $scenario->finish();
+});
+
+it('LIM-15 : doublons de familles signalés, ignorés, restaurés et fusionnés', function () {
+    $scenario = Scenario::start('LIM-15', 'Doublons de familles',
+        "Une famille déjà venue l'an dernier s'inscrit à nouveau avec une autre adresse e-mail : le doublon est signalé à la validation, "
+        ."puis l'administrateur l'ignore, le restaure et fusionne les deux familles.", EDGE_CASES_GROUP);
+    $existing = TestFamily::make('lim15-existante', 'Sophie', 'Sapintest-Doublon', [TestChild::girl('Léa', 8, 'Puzzle')]);
+    $duplicate = TestFamily::make('lim15-doublon', 'Sophie', 'Sapintest-Doublon', [TestChild::girl('Léa', 8, 'Puzzle')]);
+
+    // The scan compares every family of the local database: it may take far longer than the usual wait.
+    $scanTimeoutMs = 180000;
+    $pairSelector = sprintf('[wire\\:key^="pair-"]:has-text("%s"):has-text("%s")', $existing->email, $duplicate->email);
+    $pairCount = fn (StaffActor $admin): int => (int) $admin->browser->script(
+        '([first, second]) => Array.from(document.querySelectorAll(\'[wire\\\\:key^="pair-"]\')).filter((card) => card.innerText.includes(first) && card.innerText.includes(second)).length',
+        [$existing->email, $duplicate->email],
+    );
+    $isDismissed = fn (): bool => FamilyDuplicateDismissal::where(function ($query) use ($existing, $duplicate) {
+        [$aId, $bId] = FamilyDuplicateDismissal::orderedIds($existing->model()->id, $duplicate->model()->id);
+        $query->where('family_a_id', $aId)->where('family_b_id', $bId);
+    })->exists();
+    $scan = function (StaffActor $admin) use ($scanTimeoutMs): void {
+        $admin->open('/admin/doublons', 'Détection de doublons')
+            ->browser->clickButton('Analyser les familles')
+            ->see('paire(s) suspecte(s) trouvée(s)', $scanTimeoutMs);
+    };
+    $restore = function (StaffActor $admin) use ($existing): void {
+        $admin->browser->click(sprintf('tr:has-text("%s") >> %s', $existing->email, BrowserSession::button('Restaurer')));
+    };
+
+    $admin = $scenario->step("Famille venue l'an dernier et nouvelle demande en attente de la même famille avec une autre adresse e-mail", [], function () use ($existing, $duplicate) {
+        $active = TestSeason::createActive('LIM-15');
+        $existing->createInDatabase(TestSeason::createPast((int) now()->format('Y') - 1), GiftRequest::STATUS_VALIDATED, Child::STATUS_GIVEN);
+        $duplicate->createInDatabase($active, GiftRequest::STATUS_PENDING, Child::STATUS_PENDING);
+
+        return StaffActor::admin();
+    });
+
+    $scenario->step('La validation des familles signale le doublon potentiel', ['EXI-VAF-05'], function () use ($admin, $duplicate) {
+        $admin->open('/admin/validation-familles', 'Validation des familles')
+            ->browser->see($duplicate->email)
+            ->see('Doublon potentiel détecté')
+            ->see("{$duplicate->lastName} {$duplicate->firstName} — score");
+    });
+
+    $scenario->step("L'analyse des doublons propose la paire, avec le seuil de 55 %", ['EXI-DOU-01'], function () use ($admin, $scan, $pairCount, $existing, $duplicate) {
+        $admin->open('/admin/doublons', 'Seuil de similarité minimum : 55%');
+        $scan($admin);
+        $admin->browser->see($existing->email)->see($duplicate->email);
+        expect($pairCount($admin))->toBe(1);
+    });
+
+    $scenario->step("La paire est ignorée et n'est plus proposée lors d'une nouvelle analyse", ['EXI-DOU-02'], function () use ($admin, $scan, $pairCount, $isDismissed, $pairSelector) {
+        $admin->browser->click($pairSelector.' >> '.BrowserSession::button('Ignorer'));
+        expect($pairCount($admin))->toBe(0)
+            ->and($isDismissed())->toBeTrue();
+
+        $scan($admin);
+        expect($pairCount($admin))->toBe(0);
+    });
+
+    $scenario->step('La paire ignorée est listée puis restaurée : elle est de nouveau proposée', ['EXI-DOU-03'], function () use ($admin, $restore, $pairCount, $isDismissed, $existing, $duplicate) {
+        $admin->browser->see('Paires ignorées (')
+            ->clickButton('Afficher')
+            ->see('Restaurer');
+        $admin->browser->see($existing->email)->see($duplicate->email);
+        $restore($admin);
+
+        expect($isDismissed())->toBeFalse()
+            ->and($pairCount($admin))->toBe(1);
+    });
+
+    $scenario->step('La paire est ignorée depuis la fenêtre de fusion, puis restaurée', ['EXI-DOU-02', 'EXI-DOU-03'], function () use ($admin, $restore, $pairCount, $isDismissed, $pairSelector) {
+        $admin->browser->click($pairSelector.' >> '.BrowserSession::button('Fusionner…'))
+            ->see('Fusionner deux familles')
+            ->click('.modal-footer >> '.BrowserSession::button('Ignorer'))
+            ->dontSee('Fusionner deux familles');
+        expect($pairCount($admin))->toBe(0)
+            ->and($isDismissed())->toBeTrue();
+
+        $restore($admin);
+        expect($isDismissed())->toBeFalse()
+            ->and($pairCount($admin))->toBe(1);
+    });
+
+    $scenario->step("Les deux familles sont fusionnées : la nouvelle est conservée et reçoit la demande de l'an dernier", ['EXI-DOU-04'], function () use ($admin, $pairCount, $pairSelector, $existing, $duplicate) {
+        $admin->browser->click($pairSelector.' >> '.BrowserSession::button('Fusionner…'))
+            ->see('Quelle famille souhaitez-vous conserver ?')
+            ->click(sprintf('.modal-panel button:has-text("%s")', $duplicate->email))
+            ->clickButton('Fusionner définitivement')
+            ->see('Les deux familles ont été fusionnées avec succès.');
+
+        expect($existing->model())->toBeNull()
+            ->and($duplicate->model()->giftRequests()->count())->toBe(2)
+            ->and($pairCount($admin))->toBe(0);
     });
 
     $scenario->finish();

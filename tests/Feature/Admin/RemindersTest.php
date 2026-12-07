@@ -159,12 +159,13 @@ test('toggle all selects every line of a list then clears it', function () {
     expect($component->get('selectedRequestIds'))->toBe([]);
 });
 
-test('resends the correction request with a new 48h link, one email per family', function () {
+test('resends the correction request with the still valid link extended to 4 days, one email per family', function () {
     $request = ($this->createRequest)('famille@example.com', GiftRequest::STATUS_REJECTED, comment: 'Justificatif illisible');
     $emma = ($this->makeChild)($request, 'Emma', Child::STATUS_REJECTED, 'Préciser la taille');
     ($this->makeChild)($request, 'Hugo', Child::STATUS_REJECTED, 'Pas sélectionné');
 
     $oldToken = EmailToken::createForEmail('famille@example.com');
+    $this->travel(1)->days();
 
     Livewire::actingAs($this->admin)->test(Reminders::class)
         ->set('selectedRequestIds', [$request->id])
@@ -174,8 +175,8 @@ test('resends the correction request with a new 48h link, one email per family',
         ->assertSet('selectedChildIds', []);
 
     $newToken = EmailToken::where('email', 'famille@example.com')->sole();
-    expect($newToken->token)->not->toBe($oldToken->token);
-    expect($newToken->expires_at->between(now()->addHours(47), now()->addHours(48)->addMinute()))->toBeTrue();
+    expect($newToken->token)->toBe($oldToken->token);
+    expect($newToken->expires_at->between(now()->addDays(4)->subMinute(), now()->addDays(4)->addMinute()))->toBeTrue();
 
     Mail::assertQueuedCount(1);
     Mail::assertQueued(CorrectionRequestMail::class, fn (CorrectionRequestMail $mail) => $mail->hasTo('famille@example.com')

@@ -98,7 +98,7 @@ it('déroule une saison complète sans incident', function () {
 
         $mail = Mailbox::latestFor($alpha->email)
             ->assertSubjectContains('Votre demande de cadeau')
-            ->assertContains('48 heures');
+            ->assertContains('4 jours');
         expect($mail->hasFormLink())->toBeTrue()
             ->and($mail->replyTo)->toBe([TestSettings::REPLY_TO])
             ->and($mail->text)->not->toBe('');

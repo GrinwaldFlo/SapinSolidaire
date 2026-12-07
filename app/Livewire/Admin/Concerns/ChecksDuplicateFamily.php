@@ -19,7 +19,7 @@ trait ChecksDuplicateFamily
 
         $currentFamily = $this->currentRequest->family;
         $service = new FamilyDuplicateService;
-        $threshold = 52.0;
+        $threshold = FamilyDuplicateService::DEFAULT_THRESHOLD;
 
         $otherFamilies = Family::with(['giftRequests.children', 'giftRequests.season'])
             ->where('id', '!=', $currentFamily->id)

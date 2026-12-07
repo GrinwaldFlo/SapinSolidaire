@@ -16,9 +16,9 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Emails that requested an access link during the season without registering a request,
- * and the reminder sent to them with a new 48h link.
+ * and the reminder sent to them with the access link (valid 4 days from now).
  *
- * Whether the link was opened is only known while its token exists (48h, then deleted daily
+ * Whether the link was opened is only known while its token exists (4 days after the last request, then deleted daily
  * with the funnel steps it recorded): the list therefore holds every email without a request.
  */
 class AccessLinkReminderService
@@ -79,7 +79,7 @@ class AccessLinkReminderService
     }
 
     /**
-     * Send the reminder (new 48h link) to the selected emails that can still be reminded:
+     * Send the reminder (access link valid 4 days from now) to the selected emails that can still be reminded:
      * the list is computed again, the selection only filters it. Returns the number sent.
      *
      * @param  array<int, string>  $emails

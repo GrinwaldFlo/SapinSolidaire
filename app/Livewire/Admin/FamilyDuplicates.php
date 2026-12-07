@@ -31,7 +31,7 @@ class FamilyDuplicates extends Component
      */
     public array $overrideFields = [];
 
-    public float $threshold = 50.0;
+    public float $threshold = FamilyDuplicateService::DEFAULT_THRESHOLD;
 
     /** Whether the list of ignored pairs is unfolded. */
     public bool $showDismissed = false;
@@ -149,6 +149,18 @@ class FamilyDuplicates extends Component
 
         FamilyDuplicateDismissal::dismiss($familyAId, $familyBId, auth()->id());
         $this->forgetPairs($isScannedPair);
+    }
+
+    /**
+     * "Ignorer" from the merge modal: dismiss the pair shown in the modal and close it.
+     */
+    public function dismissCurrentPair(): void
+    {
+        if ($this->familyAId !== null && $this->familyBId !== null) {
+            $this->dismissPair($this->familyAId, $this->familyBId);
+        }
+
+        $this->closeMerge();
     }
 
     /**

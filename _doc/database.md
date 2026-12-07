@@ -253,7 +253,7 @@ Temporary tokens for family email verification.
 | `id` | CHAR(36) | PK | Primary key (UUID) |
 | `email` | VARCHAR(255) | NOT NULL | Family email |
 | `token` | VARCHAR(64) | NOT NULL, UNIQUE | Unique verification token |
-| `expires_at` | TIMESTAMP | NOT NULL | Token expiration (48h) |
+| `expires_at` | TIMESTAMP | NOT NULL | Token expiration (4 days after the last request) |
 | `created_at` | TIMESTAMP | NULLABLE | Creation timestamp |
 | `updated_at` | TIMESTAMP | NULLABLE | Update timestamp |
 
@@ -434,7 +434,7 @@ Standard Laravel cache locks table for atomic locks.
 1. One gift request per family per season (UNIQUE constraint)
 2. Child code must be unique across all records (4 uppercase letters)
 3. Season dates must not overlap
-4. Email tokens expire after 48 hours
+4. Email tokens expire 4 days after the last request (a new request keeps the same token)
 
 ### Status Workflow
 

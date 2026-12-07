@@ -224,7 +224,7 @@ test('the reminder counts the link request in the registration funnel once per r
     expect($linkRequestedCount())->toBe(1);
 
     // Reminded once the link has expired: a new registration
-    $this->travel(3)->days();
+    $this->travel(EmailToken::VALIDITY_DAYS + 1)->days();
     $service->send($this->season, ['famille@example.com']);
     expect($linkRequestedCount())->toBe(2);
 });
@@ -243,7 +243,7 @@ test('an email just reminded cannot be reminded again for a few minutes', functi
     expect($service->send($this->season, ['famille@example.com']))->toBe(1);
 });
 
-test('sends a reminder with a new 48h link to the selected emails', function () {
+test('sends a reminder with a 4 days link to the selected emails', function () {
     ($this->linkRequested)('famille@example.com');
     ($this->linkRequested)('autre@example.com');
 
@@ -257,7 +257,7 @@ test('sends a reminder with a new 48h link to the selected emails', function () 
     $token = EmailToken::where('email', 'famille@example.com')->first();
 
     expect($token)->not->toBeNull()
-        ->and($token->expires_at->between(now()->addHours(47), now()->addHours(48)))->toBeTrue();
+        ->and($token->expires_at->between(now()->addDays(4)->subMinute(), now()->addDays(4)->addMinute()))->toBeTrue();
 
     Mail::assertQueued(AccessLinkReminderMail::class, fn (AccessLinkReminderMail $mail) => $mail->hasTo('famille@example.com') && $mail->token === $token->token);
     Mail::assertQueuedCount(1);

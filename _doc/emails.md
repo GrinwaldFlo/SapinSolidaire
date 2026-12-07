@@ -35,7 +35,7 @@ Cliquez sur le lien ci-dessous pour continuer votre demande :
 
 [Accéder au formulaire]
 
-Ce lien est valable pendant 48 heures.
+Ce lien est valable pendant 4 jours.
 
 Si vous n'êtes pas à l'origine de cette demande, vous pouvez ignorer cet e-mail.
 
@@ -47,7 +47,7 @@ L'équipe Sapin Solidaire
 - Lien : `/cadeau/{token}`
 
 **Notes** :
-- Le token expire après 48 heures
+- Le token expire 4 jours après la dernière demande (une nouvelle demande renvoie le même lien et repousse l'expiration)
 - Soumis à la limite de débit configurée
 
 ---

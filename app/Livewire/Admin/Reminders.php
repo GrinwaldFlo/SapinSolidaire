@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Livewire\Admin\Concerns\SendsRejectionEmail;
 use App\Models\Child;
+use App\Models\EmailToken;
 use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
@@ -24,9 +25,9 @@ use Livewire\Component;
 /**
  * Reminders of the active season, one tab per list:
  * - families and children waiting for a correction (status "Refusé"): the selected ones receive
- *   their correction request again, with a new 48h access link;
+ *   their correction request again, with their access link (valid 4 days from now);
  * - emails that requested an access link without registering a request: the selected ones
- *   receive a reminder with a new 48h access link.
+ *   receive a reminder with their access link (valid 4 days from now).
  * Plus a list of every family (all seasons), filtered on the seasons in which it made a request.
  */
 class Reminders extends Component
@@ -235,7 +236,7 @@ class Reminders extends Component
     }
 
     /**
-     * Send a reminder with a new 48h access link to the selected emails still without a request.
+     * Send a reminder with the access link (valid 4 days from now) to the selected emails still without a request.
      */
     public function sendAccessLinkReminders(): void
     {
@@ -266,11 +267,11 @@ class Reminders extends Component
             return;
         }
 
-        session()->flash('message', "Relance envoyée à {$sent} adresse(s), avec un nouveau lien valable 48h.");
+        session()->flash('message', "Relance envoyée à {$sent} adresse(s), avec un lien valable ".EmailToken::VALIDITY_DAYS.' jours.');
     }
 
     /**
-     * Send the correction request again (same comments, new 48h link): one email per family,
+     * Send the correction request again (same comments, access link valid 4 days from now): one email per family,
      * gathering the family comment and the comments of its selected children.
      */
     public function sendReminders(): void
@@ -301,7 +302,7 @@ class Reminders extends Component
             return;
         }
 
-        session()->flash('message', "Rappel envoyé à {$sent} famille(s), avec un nouveau lien valable 48h.");
+        session()->flash('message', "Rappel envoyé à {$sent} famille(s), avec un lien valable ".EmailToken::VALIDITY_DAYS.' jours.');
     }
 
     /**

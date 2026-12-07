@@ -1,7 +1,7 @@
 {{-- Correction reminder tabs of the Reminders page: refused families or children (shared selection, one email per family) --}}
 <div class="notice-info">
     <p class="notice-text">Familles et enfants au statut « Refusé » : une correction est attendue de la famille.
-Le rappel renvoie le même message de demande de correction avec un nouveau lien valable 48h (un seul e-mail par famille, regroupant les lignes cochées dans les onglets « Familles refusées » et « Enfants refusés »).</p>
+Le rappel renvoie le même message de demande de correction avec le lien d'accès, valable {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours à partir de l'envoi (un seul e-mail par famille, regroupant les lignes cochées dans les onglets « Familles refusées » et « Enfants refusés »).</p>
 </div>
 
 @if($this->sendBlockedMessage)

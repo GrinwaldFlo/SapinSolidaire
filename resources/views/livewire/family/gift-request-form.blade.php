@@ -4,7 +4,7 @@
             <span class="text-6xl mb-4 block">⚠️</span>
             <h2 class="section-title">Lien invalide ou expiré</h2>
             <p class="notice-error">
-                Ce lien n'est plus valide. Les liens expirent après 48 heures.
+                Ce lien n'est plus valide. Les liens expirent {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours après la dernière demande.
             </p>
              <a href="/" class="btn-primary">
                 Retourner à l'accueil

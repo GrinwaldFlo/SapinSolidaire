@@ -12,6 +12,11 @@ class EmailToken extends Model
     use HasFactory, HasUuids;
 
     /**
+     * Number of days an access link stays valid, counted from its last request.
+     */
+    public const VALIDITY_DAYS = 4;
+
+    /**
      * @var array<int, string>
      */
     protected $fillable = [
@@ -46,21 +51,33 @@ class EmailToken extends Model
     }
 
     /**
-     * Create a new token for the given email.
+     * Give the access token of the email: a still valid token is kept (same link) and its validity
+     * restarts from now; otherwise a new token replaces the expired ones.
      */
     public static function createForEmail(string $email): self
     {
-        // A new link continues the same registration for the anonymous statistics, unless it expired
-        $funnelSteps = self::where('email', $email)->where('expires_at', '>', now())->value('funnel_steps');
+        $expiresAt = now()->addDays(self::VALIDITY_DAYS);
 
-        // Delete any existing tokens for this email
+        $validToken = self::where('email', $email)
+            ->where('expires_at', '>', now())
+            ->latest('expires_at')
+            ->first();
+
+        if ($validToken !== null) {
+            // Keeps funnel_steps: the link continues the same registration for the anonymous statistics
+            $validToken->update(['expires_at' => $expiresAt]);
+            self::where('email', $email)->whereKeyNot($validToken->getKey())->delete();
+
+            return $validToken;
+        }
+
+        // Delete the expired tokens of this email (an expired link starts a new registration)
         self::where('email', $email)->delete();
 
         return self::create([
             'email' => $email,
             'token' => Str::random(64),
-            'expires_at' => now()->addHours(48),
-            'funnel_steps' => $funnelSteps,
+            'expires_at' => $expiresAt,
         ]);
     }
 
