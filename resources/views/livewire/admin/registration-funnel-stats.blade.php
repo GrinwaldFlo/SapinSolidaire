@@ -82,7 +82,7 @@
         </div>
 
         <p class="field-help">
-            Une famille qui revient après l'expiration de son lien (48 h) compte comme un nouveau parcours.
+            Une famille qui revient après l'expiration de son lien ({{ \App\Models\EmailToken::VALIDITY_DAYS }} jours sans nouvelle demande) compte comme un nouveau parcours.
             « Lien ouvert » peut être légèrement surévalué, certains services de messagerie ouvrant les liens automatiquement.
         </p>
     @endif

@@ -57,7 +57,7 @@
             <a href="{{ $accessUrl }}" class="button" style="display:inline-block;background-color:#2d5a27;color:#ffffff!important;padding:15px 30px;text-decoration:none;border-radius:5px;font-weight:bold;">Demander un cadeau</a>
         </p>
         
-        <p><strong>Ce lien est valable pendant 48 heures.</strong></p>
+        <p><strong>Ce lien est valable pendant {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours.</strong></p>
         
         <p>@multiline($closingText)</p>
     </div>

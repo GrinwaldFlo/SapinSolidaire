@@ -6,7 +6,7 @@ use App\Services\CustomText;
 
 /**
  * Reminder sent to an email that requested an access link this season without registering:
- * same layout as the access link email, with its own customizable texts and a new 48h link.
+ * same layout as the access link email, with its own customizable texts and the access link (valid 4 days from now).
  */
 class AccessLinkReminderMail extends AccessLinkMail
 {

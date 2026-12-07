@@ -133,7 +133,7 @@ test('reloading the form or requesting a new link does not count a family twice'
     $newToken = EmailToken::createForEmail('twice@example.com');
     Livewire::test(GiftRequestForm::class, ['token' => $newToken->token]);
 
-    expect($newToken->token)->not->toBe($token->token)
+    expect($newToken->token)->toBe($token->token)
         ->and(funnelCount($this->season, Counter::STEP_LINK_OPENED))->toBe(1);
 });
 
@@ -335,7 +335,8 @@ test('a family returning with an expired token not cleaned yet counts as a new r
     $token = EmailToken::createForEmail('returning@example.com');
     Livewire::test(GiftRequestForm::class, ['token' => $token->token]);
 
-    $this->travel(49)->hours();
+    $this->travel(EmailToken::VALIDITY_DAYS)->days();
+    $this->travel(1)->hours();
     $newToken = EmailToken::createForEmail('returning@example.com');
     Livewire::test(GiftRequestForm::class, ['token' => $newToken->token]);
 
@@ -350,7 +351,8 @@ test('counters survive the deletion of the expired token holding the steps', fun
     $token = EmailToken::createForEmail('expired@example.com');
     Livewire::test(GiftRequestForm::class, ['token' => $token->token]);
 
-    $this->travel(49)->hours();
+    $this->travel(EmailToken::VALIDITY_DAYS)->days();
+    $this->travel(1)->hours();
     EmailToken::cleanExpired();
 
     expect(EmailToken::where('email', 'expired@example.com')->exists())->toBeFalse()

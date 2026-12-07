@@ -39,8 +39,8 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | Exigence | Description |
 |---|---|
 | EXI-LIE-01 | La famille saisit son adresse e-mail sur l'accueil et reçoit un lien personnel `/cadeau/{jeton}` vers le formulaire. |
-| EXI-LIE-02 | Le lien est valable 48 heures ; un lien expiré ou inconnu affiche « Lien invalide ou expiré ». |
-| EXI-LIE-03 | Un nouveau lien remplace le précédent (un seul lien valable par adresse). |
+| EXI-LIE-02 | Le lien est valable 4 jours à partir de la dernière demande ; un lien expiré ou inconnu affiche « Lien invalide ou expiré ». |
+| EXI-LIE-03 | Une nouvelle demande pendant la validité du lien renvoie le même lien, valable 4 jours à partir de cette demande ; après expiration, un nouveau lien est créé (un seul lien valable par adresse). |
 | EXI-LIE-04 | Les demandes de lien sont limitées : une par adresse pendant quelques secondes, un nombre maximum par adresse IP, et un blocage général avec alerte aux administrateurs en cas d'afflux. |
 
 ## Conditions d'éligibilité
@@ -169,7 +169,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 
 | Exigence | Description |
 |---|---|
-| EXI-MAI-01 | E-mail « lien d'accès » : lien vers le formulaire et durée de validité de 48 heures. |
+| EXI-MAI-01 | E-mail « lien d'accès » : lien vers le formulaire et durée de validité de 4 jours. |
 | EXI-MAI-02 | E-mail « correction » : motif du validateur et nouveau lien pour modifier la demande. |
 | EXI-MAI-03 | E-mail « refus définitif » : motif du validateur, sans lien vers le formulaire. |
 | EXI-MAI-04 | E-mail « demande complète » : nom de la famille et enfants concernés. |

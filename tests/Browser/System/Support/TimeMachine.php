@@ -54,12 +54,12 @@ final class TimeMachine
     }
 
     /**
-     * Access links of the email expired (more than 48 hours old).
+     * Access links of the email expired (more than 4 days after the last request).
      */
     public static function expireAccessLinks(string $email): void
     {
         EmailToken::where('email', $email)->update(['expires_at' => now()->subMinute()]);
-        self::note("lien d'accès de {$email} expiré (plus de 48 heures)");
+        self::note("lien d'accès de {$email} expiré (plus de 4 jours)");
     }
 
     /**

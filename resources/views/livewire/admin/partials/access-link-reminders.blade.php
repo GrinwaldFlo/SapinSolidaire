@@ -1,8 +1,8 @@
 {{-- Access link reminders tab of the Reminders page ($accessLinks: UnusedAccessLink lines) --}}
 <div class="notice-info">
     <p class="notice-text">Adresses e-mail ayant demandé un lien d'accès depuis le début de la saison, sans avoir enregistré de demande (familles exclues ou ayant atteint la limite d'années consécutives non listées).
-La relance envoie un nouveau lien valable 48h (texte modifiable dans Textes : « E-mail : relance du lien d'accès »).
-« Lien ouvert » n'est connu que pendant la validité du dernier lien (48h) : au-delà, il est « Inconnu ». Une adresse dont le lien est ouvert est en train de remplir le formulaire et ne peut pas être relancée, ni une adresse relancée il y a moins de {{ \App\Services\UnusedAccessLink::RECENT_REMINDER_MINUTES }} minutes.</p>
+La relance envoie le lien d'accès, valable {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours à partir de l'envoi (texte modifiable dans Textes : « E-mail : relance du lien d'accès »).
+« Lien ouvert » n'est connu que pendant la validité du lien ({{ \App\Models\EmailToken::VALIDITY_DAYS }} jours après la dernière demande) : au-delà, il est « Inconnu ». Une adresse dont le lien est ouvert est en train de remplir le formulaire et ne peut pas être relancée, ni une adresse relancée il y a moins de {{ \App\Services\UnusedAccessLink::RECENT_REMINDER_MINUTES }} minutes.</p>
 </div>
 
 @if($this->accessLinkBlockedMessage)

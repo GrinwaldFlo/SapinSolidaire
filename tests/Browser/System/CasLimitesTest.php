@@ -184,7 +184,7 @@ it('LIM-03 : refus définitif d\'une famille', function () {
 
 it('LIM-04 : limites et expiration des liens d\'accès', function () {
     $scenario = Scenario::start('LIM-04', "Limites et expiration des liens d'accès",
-        "Une seconde demande immédiate est refusée, un nouveau lien remplace l'ancien et un lien de plus de 48 heures n'est plus valable.", EDGE_CASES_GROUP);
+        "Une seconde demande immédiate est refusée, une nouvelle demande renvoie le même lien en repoussant son expiration et un lien de plus de 4 jours n'est plus valable.", EDGE_CASES_GROUP);
     $family = TestFamily::make('lim04-lien', 'Fanny', 'Sapintest-Lien', [TestChild::girl('Lou', 3, 'Peluche')]);
 
     $actor = $scenario->step('Saison ouverte, la famille demande un lien', ['EXI-LIE-01'], function () use ($family) {
@@ -202,22 +202,23 @@ it('LIM-04 : limites et expiration des liens d\'accès', function () {
         expect(Mailbox::countFor($family->email))->toBe(1);
     });
 
-    $scenario->step("Plus tard, un nouveau lien remplace l'ancien", ['EXI-LIE-03'], function () use ($family, $actor) {
+    $scenario->step('Plus tard, une nouvelle demande renvoie le même lien, valable 4 jours à partir de cette demande', ['EXI-LIE-03'], function () use ($family, $actor) {
         $firstLink = Mailbox::latestFor($family->email)->formLink();
         config(['mail.rate_limit_seconds' => 1]);
         Illuminate\Support\Facades\RateLimiter::clear('email-request:'.$family->email);
 
         $actor->requestAccessLink();
-        expect(Mailbox::countFor($family->email))->toBe(2);
-        BrowserSession::open($firstLink)->see('Lien invalide ou expiré');
-        BrowserSession::open(Mailbox::latestFor($family->email)->formLink())->see('Conditions');
+        expect(Mailbox::countFor($family->email))->toBe(2)
+            ->and(Mailbox::latestFor($family->email)->formLink())->toBe($firstLink)
+            ->and(App\Models\EmailToken::where('email', $family->email)->sole()->expires_at->greaterThan(now()->addDays(4)->subMinute()))->toBeTrue();
+        BrowserSession::open($firstLink)->see('Conditions');
     });
 
-    $scenario->step('Temps simulé : après 48 heures, le lien est expiré', ['EXI-LIE-02'], function () use ($family) {
+    $scenario->step('Temps simulé : après 4 jours, le lien est expiré', ['EXI-LIE-02'], function () use ($family) {
         TimeMachine::expireAccessLinks($family->email);
         BrowserSession::open(Mailbox::latestFor($family->email)->formLink())
             ->see('Lien invalide ou expiré')
-            ->see('Les liens expirent après 48 heures');
+            ->see('Les liens expirent 4 jours après la dernière demande');
     });
 
     $scenario->finish();
@@ -626,7 +627,7 @@ it('LIM-14 : relances des corrections et des liens non utilisés', function () {
             ->clickAndConfirm('Envoyer la relance')
             ->see('Relance envoyée à 1 adresse(s)');
 
-        Mailbox::latestFor($silent->email, 'Rappel')->assertContains('48 heures');
+        Mailbox::latestFor($silent->email, 'Rappel')->assertContains('4 jours');
         expect(Mailbox::countFor($silent->email))->toBe(2);
     });
 

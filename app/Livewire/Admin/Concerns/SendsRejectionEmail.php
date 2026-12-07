@@ -32,7 +32,7 @@ trait SendsRejectionEmail
     }
 
     /**
-     * Queue a correction request with a new 48h access link (the previous link of the family is replaced).
+     * Queue a correction request with the family access link (kept if still valid, valid 4 days from now).
      */
     protected function sendCorrectionEmail(GiftRequest $request, string $comment, string $purpose): void
     {

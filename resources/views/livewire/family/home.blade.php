@@ -95,7 +95,7 @@
                             Un e-mail avec le lien d'accès a été envoyé à <strong>{{ $email }}</strong>.
                         </p>
                         <p class="text-muted">
-                            Cliquez sur le lien reçu pour continuer votre demande. Le lien est valable pendant 48 heures.
+                            Cliquez sur le lien reçu pour continuer votre demande. Le lien est valable pendant {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours. Si vous redemandez un lien, vous recevez le même lien, valable {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours à partir de la nouvelle demande.
                         </p>
                     </div>
 
