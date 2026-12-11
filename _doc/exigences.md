@@ -77,7 +77,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-VAF-01 | La validation des familles est un processus séparé, sur sa propre page : les familles en attente sont présentées une à une, par ordre de dernière modification, avec le nombre de familles en attente. |
 | EXI-VAF-02 | Le validateur peut valider la famille ; la famille suivante s'affiche. |
 | EXI-VAF-03 | Le validateur peut demander une correction avec un commentaire (10 caractères au moins) : la demande passe « Refusé » et la famille reçoit un e-mail avec le motif et son lien d'accès (voir EXI-LIE-03). |
-| EXI-VAF-04 | Le validateur peut refuser définitivement avec un commentaire : la famille reçoit un e-mail, elle est exclue et ses enfants non imprimés sont refusés définitivement. |
+| EXI-VAF-04 | Le validateur peut refuser définitivement avec un commentaire : la famille reçoit un e-mail, elle est exclue et tous ses enfants sont refusés définitivement, y compris ceux dont la carte est imprimée (numéros et codes libérés, réutilisés à la prochaine impression). |
 | EXI-VAF-05 | Les doublons potentiels (familles ressemblantes) sont signalés pendant la validation. |
 | EXI-VAF-06 | Deux validateurs ne traitent pas la même famille en même temps (verrou). |
 

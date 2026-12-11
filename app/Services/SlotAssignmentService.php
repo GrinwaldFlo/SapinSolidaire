@@ -147,11 +147,7 @@ class SlotAssignmentService
      */
     public function getFamiliesNeedingSlots(Season $season): int
     {
-        return GiftRequest::where('season_id', $season->id)
-            ->whereHas('children', function ($q) {
-                $q->where('status', 'received');
-            })
-            ->count();
+        return GiftRequest::withReceivedGifts($season)->count();
     }
 
     /**
@@ -162,6 +158,7 @@ class SlotAssignmentService
     {
         return DB::table('gift_requests')
             ->where('season_id', $season->id)
+            ->where('status', '!=', GiftRequest::STATUS_REJECTED_FINAL)
             ->whereNotNull('slot_start_datetime')
             ->groupBy('slot_start_datetime', 'slot_end_datetime')
             ->selectRaw('CONCAT(slot_start_datetime, "|", slot_end_datetime) as slot_key, COUNT(*) as cnt')
@@ -174,11 +171,8 @@ class SlotAssignmentService
      */
     protected function getUnassignedRequests(Season $season): \Illuminate\Support\LazyCollection
     {
-        return GiftRequest::where('season_id', $season->id)
+        return GiftRequest::withReceivedGifts($season)
             ->whereNull('slot_start_datetime')
-            ->whereHas('children', function ($q) {
-                $q->where('status', 'received');
-            })
             ->cursor();
     }
 }

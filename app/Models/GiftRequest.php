@@ -4,11 +4,13 @@ namespace App\Models;
 
 use App\Models\Concerns\HasStatusBadge;
 use App\Services\NumberSequence;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GiftRequest extends Model
@@ -114,7 +116,7 @@ class GiftRequest extends Model
 
         return DB::transaction(function () {
             // Season lock: two prints cannot take the same number
-            Season::whereKey($this->season_id)->lockForUpdate()->first();
+            Season::lockForNumbering($this->season_id);
             $current = self::whereKey($this->id)->lockForUpdate()->value('family_number');
 
             if ($current === null) {
@@ -165,6 +167,96 @@ class GiftRequest extends Model
         if ($status === self::STATUS_REJECTED_FINAL) {
             $this->family?->exclude($comment ?? $this->rejection_comment);
         }
+    }
+
+    /**
+     * Requests of the season whose gifts are still distributed: a finally rejected family is left out
+     * of the reception, the delivery, the setup listing, the pickup planning and the confirmation emails.
+     */
+    public function scopeInDistribution(Builder $query, Season $season): Builder
+    {
+        return $query->where('gift_requests.season_id', $season->id)
+            ->where('gift_requests.status', '!=', self::STATUS_REJECTED_FINAL);
+    }
+
+    /**
+     * Requests of the season in distribution with at least one received gift: they need a pickup slot
+     * and a confirmation email.
+     */
+    public function scopeWithReceivedGifts(Builder $query, Season $season): Builder
+    {
+        return $query->inDistribution($season)
+            ->whereHas('children', fn (Builder $q) => $q->where('status', Child::STATUS_RECEIVED));
+    }
+
+    /**
+     * Children whose gift card is printed (printed, received, given): a final rejection cancels their card
+     * and frees their code, so the admin is warned before confirming it.
+     *
+     * @return Collection<int, Child>
+     */
+    public function childrenWithPrintedCard(): Collection
+    {
+        return $this->children->filter->hasPrintedCard()->sortBy('child_number')->values();
+    }
+
+    /**
+     * Finally reject the request: the family is excluded and every child is finally rejected,
+     * printed gift cards included (see releaseFinalRejection()).
+     */
+    public function rejectFinally(string $comment): void
+    {
+        $this->setStatus(self::STATUS_REJECTED_FINAL, $comment);
+        $this->releaseFinalRejection();
+    }
+
+    /**
+     * Apply a final rejection to the children: each child not finally rejected yet becomes so, with the
+     * request comment, whatever its status (printed, received and given included: the printed labels are
+     * destroyed). Child numbers, codes, the family number and the pickup slot are freed: the next print
+     * reuses the numbers (smallest free number), so no gap is left.
+     * Call it inside a transaction, the season locked first (Season::lockForNumbering(), same lock order
+     * as the label printing) and then the request row.
+     */
+    public function releaseFinalRejection(): void
+    {
+        $this->children()
+            ->where('status', '!=', Child::STATUS_REJECTED_FINAL)
+            ->update([
+                'status' => Child::STATUS_REJECTED_FINAL,
+                'status_changed_at' => now(),
+                'rejection_comment' => $this->rejection_comment,
+            ]);
+
+        $this->children()
+            ->where(fn (Builder $q) => $q->whereNotNull('child_number')->orWhereNotNull('code'))
+            ->update(['child_number' => null, 'code' => null]);
+
+        $this->forceFill([
+            'family_number' => null,
+            'pickup_slot_id' => null,
+            'slot_start_datetime' => null,
+            'slot_end_datetime' => null,
+        ])->save();
+
+        $this->unsetRelation('children');
+    }
+
+    /**
+     * Finally rejected requests still holding what releaseFinalRejection() frees
+     * (a child not finally rejected, a number, a code or a pickup slot).
+     */
+    public function scopeFinallyRejectedToRelease(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_REJECTED_FINAL)
+            ->where(fn (Builder $q) => $q
+                ->whereNotNull('family_number')
+                ->orWhereNotNull('pickup_slot_id')
+                ->orWhereNotNull('slot_start_datetime')
+                ->orWhereHas('children', fn (Builder $c) => $c
+                    ->where('status', '!=', Child::STATUS_REJECTED_FINAL)
+                    ->orWhereNotNull('child_number')
+                    ->orWhereNotNull('code')));
     }
 
     /**

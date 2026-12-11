@@ -162,14 +162,31 @@ class Child extends Model
     }
 
     /**
-     * Child of the active season in the given status, or null (ids sent by the browser are not trusted).
+     * Children of the season whose request is still in distribution (family not finally rejected).
      */
-    public static function findInSeasonWithStatus(string $childId, Season $season, string $status): ?self
+    public function scopeInDistribution(Builder $query, Season $season): Builder
     {
-        return self::whereKey($childId)
-            ->where('status', $status)
-            ->whereHas('giftRequest', fn (Builder $q) => $q->where('season_id', $season->id))
-            ->first();
+        return $query->whereHas('giftRequest', fn (Builder $q) => $q->inDistribution($season));
+    }
+
+    /**
+     * Move a child of the season from $from to $to (reception, delivery), only if it is still in $from and
+     * its request still in distribution (ids sent by the browser are not trusted). The child row is locked
+     * and its status read again: a final rejection committed in the meantime is never overwritten.
+     */
+    public static function transitionInSeason(string $childId, Season $season, string $from, string $to): bool
+    {
+        return DB::transaction(function () use ($childId, $season, $from, $to) {
+            $child = self::whereKey($childId)
+                ->where('status', $from)
+                ->inDistribution($season)
+                ->lockForUpdate()
+                ->first();
+
+            $child?->setStatus($to);
+
+            return $child !== null;
+        });
     }
 
     /**

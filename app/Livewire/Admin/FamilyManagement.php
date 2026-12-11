@@ -4,7 +4,6 @@ namespace App\Livewire\Admin;
 
 use App\Livewire\Admin\Concerns\InsertsCommentTemplates;
 use App\Models\AdminActionLog;
-use App\Models\Child;
 use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
@@ -102,12 +101,18 @@ class FamilyManagement extends Component
     }
 
     /**
-     * Lock the family row and its active-season request (if any) for update.
+     * Lock the family row and its active-season request (if any) for update. The season is locked first,
+     * as the label printing does (Season::lockForNumbering()): a final rejection frees numbers and
+     * rejects children, it must not deadlock with a print in progress.
      *
      * @return array{0: ?Family, 1: ?GiftRequest}
      */
     private function lockFamilyAndActiveRequest(string $familyId): array
     {
+        if ($this->activeSeason) {
+            Season::lockForNumbering($this->activeSeason->id);
+        }
+
         $family = Family::lockForUpdate()->find($familyId);
 
         if (! $family || ! $this->activeSeason) {
@@ -177,11 +182,8 @@ class FamilyManagement extends Component
 
             if ($request) {
                 $request->setRelation('family', $family);
-                $request->setStatus(GiftRequest::STATUS_REJECTED_FINAL, $reason);
-
-                // Printed gift cards keep their status
-                $request->children->reject->hasPrintedCard()
-                    ->each->setStatus(Child::STATUS_REJECTED_FINAL, $reason);
+                // Every child is finally rejected, printed cards included (numbers freed)
+                $request->rejectFinally($reason);
             } else {
                 $family->exclude($reason);
             }

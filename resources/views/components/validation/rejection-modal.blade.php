@@ -1,4 +1,4 @@
-@props(['showRejectionModal', 'isFinalRejection', 'predefinedRejectionMessages' => [], 'selectedRejectionMessageKey' => ''])
+@props(['showRejectionModal', 'isFinalRejection', 'request' => null, 'predefinedRejectionMessages' => [], 'selectedRejectionMessageKey' => ''])
 
 @if($showRejectionModal)
     <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -6,6 +6,10 @@
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                 {{ $isFinalRejection ? 'Refus définitif' : 'Demande de correction' }}
             </h3>
+
+            @if($isFinalRejection)
+                <x-admin.printed-cards-warning :request="$request" class="notice-spaced" />
+            @endif
 
             <div class="mb-4">
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

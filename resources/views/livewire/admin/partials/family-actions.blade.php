@@ -2,6 +2,9 @@
     $actionRequest = $activeSeason ? $family->giftRequests->firstWhere('season_id', $activeSeason->id) : null;
     $isFinalRequest = $actionRequest?->status === \App\Models\GiftRequest::STATUS_REJECTED_FINAL;
     $isExcluded = $family->isExcluded();
+    $excludeConfirm = $actionRequest && ! $isFinalRequest && $actionRequest->childrenWithPrintedCard()->isNotEmpty()
+        ? 'Exclure définitivement cette famille ? Ses cartes cadeau déjà imprimées seront annulées et ses numéros réutilisés.'
+        : 'Exclure définitivement cette famille ?';
 @endphp
 @php
     $reasonKey = \App\Livewire\Admin\FamilyManagement::exclusionReasonKey($family->id);
@@ -46,13 +49,18 @@
         rows="2"
         placeholder="Motif de l'exclusion (obligatoire)"
     ></textarea>
+    @if($actionRequest && ! $isFinalRequest)
+        <div x-show="action === 'exclude'">
+            <x-admin.printed-cards-warning :request="$actionRequest" />
+        </div>
+    @endif
     @error($reasonKey)
         <p class="field-error">{{ $message }}</p>
     @enderror
     <button
         type="button"
         x-on:click="
-            if (action === 'exclude' && !confirm('Exclure définitivement cette famille ?')) { return; }
+            if (action === 'exclude' && !confirm(@js($excludeConfirm))) { return; }
             $wire.applyAction('{{ $family->id }}', action).then((applied) => { if (applied) { action = ''; } });
         "
         class="btn-gray btn-sm"
