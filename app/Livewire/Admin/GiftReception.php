@@ -82,10 +82,8 @@ class GiftReception extends Component
         if ($this->activeSeason && $this->familyNumber !== '') {
             $familyNum = (int) $this->familyNumber;
             $children = Child::with('giftRequest.family')
-                ->whereHas('giftRequest', function ($q) use ($familyNum) {
-                    $q->where('season_id', $this->activeSeason->id)
-                        ->where('family_number', $familyNum);
-                })
+                ->whereHas('giftRequest', fn ($q) => $q->inDistribution($this->activeSeason)
+                    ->where('family_number', $familyNum))
                 ->where('status', Child::STATUS_PRINTED)
                 ->orderBy('child_number')
                 ->get();

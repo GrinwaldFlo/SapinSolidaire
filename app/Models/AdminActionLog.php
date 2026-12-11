@@ -27,6 +27,8 @@ class AdminActionLog extends Model
 
     public const ACTION_CHILD_STATUS_REVERTED = 'child_status_reverted';
 
+    public const ACTION_FINAL_REJECTION_RELEASED = 'final_rejection_released';
+
     /**
      * Human readable labels of the action types.
      *
@@ -43,6 +45,7 @@ class AdminActionLog extends Model
             self::ACTION_GIFT_UPDATED => 'Modification cadeau',
             self::ACTION_CHILD_STATUS_RESET => 'Réinitialisation statut enfant',
             self::ACTION_CHILD_STATUS_REVERTED => 'Retour arrière statut enfant',
+            self::ACTION_FINAL_REJECTION_RELEASED => 'Numéros libérés (refus définitif)',
         ];
     }
 

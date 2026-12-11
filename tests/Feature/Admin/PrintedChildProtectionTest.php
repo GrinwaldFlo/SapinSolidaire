@@ -19,6 +19,7 @@ use Livewire\Livewire;
 /**
  * Once its gift card is printed, a child's status can no longer be decided
  * (only the reception / delivery lifecycle goes on) and the family cannot change it.
+ * Exception: a final rejection of the family rejects every child (FinalRejectionAfterPrintTest).
  */
 beforeEach(function () {
     Role::firstOrCreate(['name' => Role::ADMIN]);
@@ -72,9 +73,16 @@ beforeEach(function () {
         expect($this->received->fresh()->status)->toBe(Child::STATUS_RECEIVED);
         expect($this->given->fresh()->status)->toBe(Child::STATUS_GIVEN);
     };
+
+    // A final rejection rejects every child, printed cards included (their labels are destroyed)
+    $this->expectAllChildrenFinallyRejected = function (): void {
+        foreach ([$this->printed, $this->received, $this->given, $this->notPrinted] as $child) {
+            expect($child->fresh()->status)->toBe(Child::STATUS_REJECTED_FINAL);
+        }
+    };
 });
 
-test('final family rejection keeps printed children', function () {
+test('final family rejection also rejects printed children', function () {
     Mail::fake();
     $this->actingAs($this->admin);
 
@@ -83,8 +91,7 @@ test('final family rejection keeps printed children', function () {
         ->set('rejectionComment', 'Refus définitif de la famille pour dossier incomplet.')
         ->call('confirmRejection');
 
-    ($this->expectPrintedCardsUntouched)();
-    expect($this->notPrinted->fresh()->status)->toBe(Child::STATUS_REJECTED_FINAL);
+    ($this->expectAllChildrenFinallyRejected)();
 });
 
 test('resetting a family to pending keeps printed children', function () {
@@ -97,15 +104,14 @@ test('resetting a family to pending keeps printed children', function () {
     expect($this->notPrinted->fresh()->status)->toBe(Child::STATUS_PENDING);
 });
 
-test('excluding a family keeps printed children', function () {
+test('excluding a family also rejects printed children', function () {
     $this->actingAs($this->admin);
 
     Livewire::test(FamilyManagement::class)
         ->set('exclusionReasons.'.$this->giftRequest->family_id, 'Fraude avérée')
         ->call('applyAction', $this->giftRequest->family_id, 'exclude');
 
-    ($this->expectPrintedCardsUntouched)();
-    expect($this->notPrinted->fresh()->status)->toBe(Child::STATUS_REJECTED_FINAL);
+    ($this->expectAllChildrenFinallyRejected)();
 });
 
 test('reception only marks printed children as received', function () {

@@ -8,6 +8,7 @@ use App\Models\Season;
 use App\Models\Setting;
 use App\Services\GiftKeywordMatcher;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Livewire\Component;
 
@@ -73,16 +74,21 @@ class GiftDelivery extends Component
             return;
         }
 
-        $children = Child::whereHas('giftRequest', function ($q) use ($familyId) {
-            $q->where('season_id', $this->activeSeason->id)
-                ->where('family_id', $familyId);
-        })
-            ->where('status', Child::STATUS_RECEIVED)
-            ->get();
+        $children = $this->receivedChildrenOf($familyId)->get();
 
         foreach ($children as $child) {
             $child->setStatus(Child::STATUS_GIVEN);
         }
+    }
+
+    /**
+     * Received children of the family in the active season, while its request is in distribution.
+     */
+    private function receivedChildrenOf(string $familyId): Builder
+    {
+        return Child::where('status', Child::STATUS_RECEIVED)
+            ->whereHas('giftRequest', fn ($q) => $q->inDistribution($this->activeSeason)
+                ->where('family_id', $familyId));
     }
 
     public function exportSetupListingPdf()
@@ -93,10 +99,8 @@ class GiftDelivery extends Component
 
         $children = Child::query()
             ->with('giftRequest')
-            ->whereHas('giftRequest', function ($query) {
-                $query->where('season_id', $this->activeSeason->id)
-                    ->whereNotNull('family_number');
-            })
+            ->whereHas('giftRequest', fn ($query) => $query->inDistribution($this->activeSeason)
+                ->whereNotNull('family_number'))
             ->whereIn('status', self::DELIVERY_ELIGIBLE_STATUSES)
             // The code is given at print time: a child without one has no card yet
             ->whereNotNull('child_number')
@@ -159,12 +163,7 @@ class GiftDelivery extends Component
 
         if ($this->activeSeason && $this->searchName !== '') {
             $families = Family::where('last_name', 'like', '%'.$this->searchName.'%')
-                ->whereHas('giftRequests', function ($q) {
-                    $q->where('season_id', $this->activeSeason->id);
-                })
-                ->whereHas('giftRequests.children', function ($q) {
-                    $q->where('status', Child::STATUS_RECEIVED);
-                })
+                ->whereHas('giftRequests', fn ($q) => $q->withReceivedGifts($this->activeSeason))
                 ->orderBy('last_name')
                 ->get();
         }
@@ -173,12 +172,8 @@ class GiftDelivery extends Component
             $selectedFamily = Family::find($this->selectedFamilyId);
 
             if ($selectedFamily && $this->activeSeason) {
-                $selectedChildren = Child::with('giftRequest')
-                    ->whereHas('giftRequest', function ($q) {
-                        $q->where('season_id', $this->activeSeason->id)
-                            ->where('family_id', $this->selectedFamilyId);
-                    })
-                    ->where('status', Child::STATUS_RECEIVED)
+                $selectedChildren = $this->receivedChildrenOf($this->selectedFamilyId)
+                    ->with('giftRequest')
                     ->orderBy('child_number')
                     ->get();
             }

@@ -4,7 +4,6 @@ namespace App\Livewire\Admin;
 
 use App\Livewire\Admin\Concerns\InsertsCommentTemplates;
 use App\Models\AdminActionLog;
-use App\Models\Child;
 use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
@@ -177,11 +176,8 @@ class FamilyManagement extends Component
 
             if ($request) {
                 $request->setRelation('family', $family);
-                $request->setStatus(GiftRequest::STATUS_REJECTED_FINAL, $reason);
-
-                // Printed gift cards keep their status
-                $request->children->reject->hasPrintedCard()
-                    ->each->setStatus(Child::STATUS_REJECTED_FINAL, $reason);
+                // Every child is finally rejected, printed cards included (numbers freed)
+                $request->rejectFinally($reason);
             } else {
                 $family->exclude($reason);
             }

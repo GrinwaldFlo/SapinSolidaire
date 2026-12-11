@@ -6,7 +6,6 @@ use App\Livewire\Admin\Concerns\ChecksDuplicateFamily;
 use App\Livewire\Admin\Concerns\HandlesFamilyValidation;
 use App\Livewire\Admin\Concerns\InsertsCommentTemplates;
 use App\Livewire\Admin\Concerns\ShowsFamilyModal;
-use App\Models\Child;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
@@ -123,25 +122,19 @@ class FamilyValidation extends Component
             return;
         }
 
-        $status = $this->isFinalRejection ? GiftRequest::STATUS_REJECTED_FINAL : GiftRequest::STATUS_REJECTED;
-
         // Only the request assigned to this validator, while still pending, can be rejected
-        $rejectedRequest = DB::transaction(function () use ($status) {
+        $rejectedRequest = DB::transaction(function () {
             $request = GiftRequest::with('family')->lockForUpdate()->find($this->currentRequest->id);
 
             if (! $request || $request->status !== GiftRequest::STATUS_PENDING) {
                 return null;
             }
 
-            $request->setStatus($status, $this->rejectionComment);
-
             if ($this->isFinalRejection) {
-                // Printed gift cards keep their status
-                $request->children()->withoutPrintedCard()->update([
-                    'status' => Child::STATUS_REJECTED_FINAL,
-                    'status_changed_at' => now(),
-                    'rejection_comment' => $this->rejectionComment,
-                ]);
+                // Every child is finally rejected, printed cards included (numbers freed)
+                $request->rejectFinally($this->rejectionComment);
+            } else {
+                $request->setStatus(GiftRequest::STATUS_REJECTED, $this->rejectionComment);
             }
 
             return $request;

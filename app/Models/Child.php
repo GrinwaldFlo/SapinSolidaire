@@ -162,13 +162,22 @@ class Child extends Model
     }
 
     /**
-     * Child of the active season in the given status, or null (ids sent by the browser are not trusted).
+     * Children of the season whose request is still in distribution (family not finally rejected).
+     */
+    public function scopeInDistribution(Builder $query, Season $season): Builder
+    {
+        return $query->whereHas('giftRequest', fn (Builder $q) => $q->inDistribution($season));
+    }
+
+    /**
+     * Child of the season in the given status whose request is still in distribution, or null
+     * (ids sent by the browser are not trusted).
      */
     public static function findInSeasonWithStatus(string $childId, Season $season, string $status): ?self
     {
         return self::whereKey($childId)
             ->where('status', $status)
-            ->whereHas('giftRequest', fn (Builder $q) => $q->where('season_id', $season->id))
+            ->inDistribution($season)
             ->first();
     }
 

@@ -145,10 +145,7 @@ class SendConfirmations extends Component
      */
     protected function getReceivedFamiliesQuery()
     {
-        return GiftRequest::where('season_id', $this->activeSeason->id)
-            ->whereHas('children', function ($q) {
-                $q->where('status', Child::STATUS_RECEIVED);
-            });
+        return GiftRequest::withReceivedGifts($this->activeSeason);
     }
 
     public function render()
