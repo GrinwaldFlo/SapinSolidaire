@@ -62,10 +62,9 @@ class GiftDelivery extends Component
 
     public function markAsGiven(string $childId): void
     {
-        $child = $this->activeSeason
-            ? Child::findInSeasonWithStatus($childId, $this->activeSeason, Child::STATUS_RECEIVED)
-            : null;
-        $child?->setStatus(Child::STATUS_GIVEN);
+        if ($this->activeSeason) {
+            Child::transitionInSeason($childId, $this->activeSeason, Child::STATUS_RECEIVED, Child::STATUS_GIVEN);
+        }
     }
 
     public function markAllAsGiven(string $familyId): void
@@ -74,10 +73,8 @@ class GiftDelivery extends Component
             return;
         }
 
-        $children = $this->receivedChildrenOf($familyId)->get();
-
-        foreach ($children as $child) {
-            $child->setStatus(Child::STATUS_GIVEN);
+        foreach ($this->receivedChildrenOf($familyId)->pluck('children.id') as $childId) {
+            $this->markAsGiven($childId);
         }
     }
 

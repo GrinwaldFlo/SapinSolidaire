@@ -230,3 +230,48 @@ test('the command leaves past seasons untouched', function () {
     expect($this->printed->fresh()->status)->toBe(Child::STATUS_PRINTED)
         ->and($this->excluded->fresh()->family_number)->toBe(2);
 });
+
+test('reception and delivery move a child only from the expected status', function () {
+    expect(Child::transitionInSeason($this->printed->id, $this->season, Child::STATUS_RECEIVED, Child::STATUS_GIVEN))->toBeFalse()
+        ->and($this->printed->fresh()->status)->toBe(Child::STATUS_PRINTED);
+
+    // Final rejection committed before the reception click: the click does not overwrite it
+    $this->excluded->fresh()->rejectFinally('Fraude');
+    Livewire::test(GiftReception::class)->call('markAsReceived', $this->printed->id);
+    Livewire::test(GiftDelivery::class)->call('markAsGiven', $this->received->id);
+
+    expect($this->printed->fresh()->status)->toBe(Child::STATUS_REJECTED_FINAL)
+        ->and($this->received->fresh()->status)->toBe(Child::STATUS_REJECTED_FINAL);
+});
+
+test('delivery gives every received gift of a family at once', function () {
+    Livewire::test(GiftDelivery::class)->call('markAllAsGiven', $this->excluded->family_id);
+
+    expect($this->received->fresh()->status)->toBe(Child::STATUS_GIVEN)
+        ->and($this->printed->fresh()->status)->toBe(Child::STATUS_PRINTED);
+});
+
+test('the final rejection modal warns about printed gift cards', function () {
+    $this->excluded->update(['status' => GiftRequest::STATUS_PENDING]);
+
+    Livewire::test(FamilyValidation::class)
+        ->assertDontSee('des cartes cadeau sont déjà imprimées')
+        ->call('openRejectionModal', false)
+        ->assertDontSee('des cartes cadeau sont déjà imprimées')
+        ->call('closeRejectionModal')
+        ->call('openRejectionModal', true)
+        ->assertSee('des cartes cadeau sont déjà imprimées')
+        ->assertSee('Y0002/1')
+        ->assertSee('Y0002/3');
+});
+
+test('the family exclusion warns about printed gift cards only when there are some', function () {
+    ($this->createRequest)('Sansimpression', 4, GiftRequest::STATUS_VALIDATED);
+
+    Livewire::test(FamilyManagement::class)
+        ->set('search', 'Dupont')
+        ->assertSee('des cartes cadeau sont déjà imprimées')
+        ->assertSee('Y0002/2')
+        ->set('search', 'Sansimpression')
+        ->assertDontSee('des cartes cadeau sont déjà imprimées');
+});

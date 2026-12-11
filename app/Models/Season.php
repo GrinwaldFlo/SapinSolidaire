@@ -137,6 +137,16 @@ class Season extends Model
     }
 
     /**
+     * Lock the season row (inside a transaction) before any request or child row of the season: printing
+     * and final rejection take their locks in this same order, so they wait for each other instead of
+     * deadlocking, and two prints cannot take the same family number.
+     */
+    public static function lockForNumbering(string $seasonId): void
+    {
+        self::whereKey($seasonId)->lockForUpdate()->first();
+    }
+
+    /**
      * Human readable pickup date(s), e.g. "le samedi 12 décembre 2026"
      * or "entre le samedi 12 décembre 2026 et le dimanche 13 décembre 2026".
      */

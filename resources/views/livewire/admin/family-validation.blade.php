@@ -59,6 +59,7 @@
     <x-validation.rejection-modal
         :showRejectionModal="$showRejectionModal"
         :isFinalRejection="$isFinalRejection"
+        :request="$currentRequest"
         :predefinedRejectionMessages="$predefinedRejectionMessages"
         :selectedRejectionMessageKey="$selectedRejectionMessageKey"
     />

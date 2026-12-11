@@ -124,6 +124,8 @@ class FamilyValidation extends Component
 
         // Only the request assigned to this validator, while still pending, can be rejected
         $rejectedRequest = DB::transaction(function () {
+            // Season first, as the label printing: a final rejection must not deadlock with a print
+            Season::lockForNumbering($this->currentRequest->season_id);
             $request = GiftRequest::with('family')->lockForUpdate()->find($this->currentRequest->id);
 
             if (! $request || $request->status !== GiftRequest::STATUS_PENDING) {

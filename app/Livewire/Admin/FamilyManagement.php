@@ -101,12 +101,18 @@ class FamilyManagement extends Component
     }
 
     /**
-     * Lock the family row and its active-season request (if any) for update.
+     * Lock the family row and its active-season request (if any) for update. The season is locked first,
+     * as the label printing does (Season::lockForNumbering()): a final rejection frees numbers and
+     * rejects children, it must not deadlock with a print in progress.
      *
      * @return array{0: ?Family, 1: ?GiftRequest}
      */
     private function lockFamilyAndActiveRequest(string $familyId): array
     {
+        if ($this->activeSeason) {
+            Season::lockForNumbering($this->activeSeason->id);
+        }
+
         $family = Family::lockForUpdate()->find($familyId);
 
         if (! $family || ! $this->activeSeason) {

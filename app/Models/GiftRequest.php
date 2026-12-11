@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GiftRequest extends Model
@@ -115,7 +116,7 @@ class GiftRequest extends Model
 
         return DB::transaction(function () {
             // Season lock: two prints cannot take the same number
-            Season::whereKey($this->season_id)->lockForUpdate()->first();
+            Season::lockForNumbering($this->season_id);
             $current = self::whereKey($this->id)->lockForUpdate()->value('family_number');
 
             if ($current === null) {
@@ -189,6 +190,17 @@ class GiftRequest extends Model
     }
 
     /**
+     * Children whose gift card is printed (printed, received, given): a final rejection cancels their card
+     * and frees their code, so the admin is warned before confirming it.
+     *
+     * @return Collection<int, Child>
+     */
+    public function childrenWithPrintedCard(): Collection
+    {
+        return $this->children->filter->hasPrintedCard()->sortBy('child_number')->values();
+    }
+
+    /**
      * Finally reject the request: the family is excluded and every child is finally rejected,
      * printed gift cards included (see releaseFinalRejection()).
      */
@@ -203,7 +215,8 @@ class GiftRequest extends Model
      * request comment, whatever its status (printed, received and given included: the printed labels are
      * destroyed). Child numbers, codes, the family number and the pickup slot are freed: the next print
      * reuses the numbers (smallest free number), so no gap is left.
-     * Call it inside a transaction, the request row locked.
+     * Call it inside a transaction, the season locked first (Season::lockForNumbering(), same lock order
+     * as the label printing) and then the request row.
      */
     public function releaseFinalRejection(): void
     {

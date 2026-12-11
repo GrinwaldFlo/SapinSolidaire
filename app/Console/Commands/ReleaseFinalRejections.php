@@ -61,6 +61,8 @@ class ReleaseFinalRejections extends Command
 
         foreach ($requests as $request) {
             $done = DB::transaction(function () use ($request) {
+                // Season first, as the label printing
+                Season::lockForNumbering($request->season_id);
                 $locked = GiftRequest::whereKey($request->id)
                     ->finallyRejectedToRelease()
                     ->lockForUpdate()

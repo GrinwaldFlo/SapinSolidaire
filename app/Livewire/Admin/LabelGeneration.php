@@ -120,7 +120,7 @@ class LabelGeneration extends Component
     protected function printReadyChildren(): Collection
     {
         return DB::transaction(function () {
-            Season::whereKey($this->activeSeason->id)->lockForUpdate()->first();
+            Season::lockForNumbering($this->activeSeason->id);
 
             $children = Child::with('giftRequest.family')
                 ->readyToPrint($this->activeSeason)

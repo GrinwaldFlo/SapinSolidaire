@@ -67,10 +67,9 @@ class GiftReception extends Component
 
     public function markAsReceived(string $childId): void
     {
-        $child = $this->activeSeason
-            ? Child::findInSeasonWithStatus($childId, $this->activeSeason, Child::STATUS_PRINTED)
-            : null;
-        $child?->setStatus(Child::STATUS_RECEIVED);
+        if ($this->activeSeason) {
+            Child::transitionInSeason($childId, $this->activeSeason, Child::STATUS_PRINTED, Child::STATUS_RECEIVED);
+        }
         $this->selectedChild = null;
         $this->showMobileDetail = false;
     }
