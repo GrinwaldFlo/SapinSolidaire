@@ -170,13 +170,24 @@
                                     <p class="detail-value font-semibold">{{ $f['first_name'] }} {{ $f['last_name'] }}</p>
                                     <p class="text-muted text-sm break-all">{{ $f['email'] }}</p>
                                     @if($f['phone'])<p class="text-muted text-sm">{{ $f['phone'] }}</p>@endif
-                                    @if(!empty($f['seasons']))
-                                        <div class="mt-1 flex flex-wrap gap-1">
-                                            @foreach($f['seasons'] as $season)
-                                                <span class="badge--info text-xs">{{ $season }}</span>
-                                            @endforeach
-                                        </div>
+                                    <div class="badge-row">
+                                        @if($f['excluded'] ?? false)
+                                            <span class="badge--rejected" title="{{ $f['exclusion_reason'] }}">Exclue{{ $f['excluded_at'] ? ' depuis le '.$f['excluded_at'] : '' }}</span>
+                                        @else
+                                            <span class="badge--neutral">Non exclue</span>
+                                        @endif
+                                    </div>
+                                    @if($f['excluded'] ?? false)
+                                        <p class="cell-subtext">Motif : {{ $f['exclusion_reason'] ?: '—' }}</p>
                                     @endif
+                                    @foreach($f['requests'] as $req)
+                                        <div class="badge-row">
+                                            <span class="badge--info">{{ $req['season'] }}</span>
+                                            @isset($req['status_label'])
+                                                <span class="{{ $req['status_badge_class'] }}">{{ $req['status_label'] }}</span>
+                                            @endisset
+                                        </div>
+                                    @endforeach
                                 </button>
                             @endforeach
                         </div>
@@ -240,6 +251,41 @@
                                     </div>
                                 @endif
                             @endforeach
+
+                            {{-- Exclusion: kept family state unless the other one is chosen --}}
+                            @php
+                                $exclusionField = \App\Services\FamilyDuplicateService::EXCLUSION_FIELD;
+                                $exclusionLabel = fn (array $family) => ($family['excluded'] ?? false)
+                                    ? 'Exclue'.(($family['exclusion_reason'] ?? null) ? ' — '.$family['exclusion_reason'] : '')
+                                    : 'Non exclue';
+                                $useOtherExclusion = in_array($exclusionField, $overrideFields);
+                            @endphp
+                            @if($exclusionLabel($keptFamily) !== $exclusionLabel($removedFamily))
+                                <div class="py-2 flex items-center gap-3 flex-wrap">
+                                    <span class="w-28 shrink-0 detail-label text-xs">Exclusion</span>
+                                    <div class="flex-1 grid grid-cols-2 gap-2 text-sm">
+                                        <div class="{{ ! $useOtherExclusion ? 'font-semibold detail-value' : 'text-muted line-through' }} break-all">
+                                            {{ $exclusionLabel($keptFamily) }}
+                                            @if(! $useOtherExclusion)
+                                                <span class="badge--validated ml-1 text-xs">Conservé</span>
+                                            @endif
+                                        </div>
+                                        <div class="{{ $useOtherExclusion ? 'font-semibold detail-value' : 'text-muted line-through' }} break-all">
+                                            {{ $exclusionLabel($removedFamily) }}
+                                            @if($useOtherExclusion)
+                                                <span class="badge--validated ml-1 text-xs">Conservé</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                    <label class="flex items-center gap-1 text-sm cursor-pointer shrink-0">
+                                        <input type="checkbox"
+                                            wire:model.live="overrideFields"
+                                            value="{{ $exclusionField }}"
+                                            class="accent-green-600">
+                                        Utiliser l'autre
+                                    </label>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -259,6 +305,9 @@
                                     <div class="card-sm text-sm space-y-1">
                                         <p class="detail-label">{{ $req['season'] }}
                                             <span class="badge--info ml-1 text-xs">Famille {{ $req['side'] }}</span>
+                                            @isset($req['status_label'])
+                                                <span class="{{ $req['status_badge_class'] }} ml-1 text-xs">{{ $req['status_label'] }}</span>
+                                            @endisset
                                         </p>
                                         @if(!empty($req['children']))
                                                             <ul class="list-disc list-inside text-muted">
@@ -272,6 +321,20 @@
                                     </div>
                                 @endforeach
                             </div>
+                        </div>
+                    @endif
+
+                    {{-- Effect of the exclusion choice on the active-season request --}}
+                    @if($mergeOutcome['rejects_request'])
+                        <div class="notice-error">
+                            <p class="notice-title">La famille fusionnée sera exclue</p>
+                            <p class="notice-text">Sa demande de la saison active sera refusée définitivement, avec tous ses enfants (motif : {{ $mergeOutcome['exclusion_reason'] ?: \App\Services\FamilyDuplicateService::DEFAULT_EXCLUSION_REASON }}). Pour garder la famille, cochez « Utiliser l'autre » sur la ligne Exclusion ou conservez l'autre famille.</p>
+                        </div>
+                        <x-admin.printed-cards-warning :children="$mergeOutcome['printed_children']" :family-number="$mergeOutcome['family_number']" />
+                    @elseif($mergeOutcome['reopens_request'])
+                        <div class="notice-info">
+                            <p class="notice-title">L'exclusion de la famille sera levée</p>
+                            <p class="notice-text">Sa demande de la saison active, refusée définitivement, sera remise en attente de validation de la famille.</p>
                         </div>
                     @endif
 

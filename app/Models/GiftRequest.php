@@ -270,6 +270,18 @@ class GiftRequest extends Model
     }
 
     /**
+     * Send the request back to family validation with its children (printed gift cards keep their
+     * status) and lift the family exclusion ("Remettre en attente" / "Lever l'exclusion").
+     * Call it inside a transaction, the request row locked.
+     */
+    public function reopenWithChildren(): void
+    {
+        $this->resetToPending();
+        $this->children->reject->hasPrintedCard()->each->resetToPending();
+        $this->family?->clearExclusion();
+    }
+
+    /**
      * Whether every child still in the request (final rejections excluded) has its card printed.
      * Statuses in $alsoReady are treated as printed, e.g. validated children about to be printed.
      *

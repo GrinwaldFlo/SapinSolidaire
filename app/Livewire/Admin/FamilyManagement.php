@@ -138,13 +138,11 @@ class FamilyManagement extends Component
             }
 
             if ($request) {
-                $request->resetToPending();
-
-                // Printed gift cards keep their status
-                $request->children->reject->hasPrintedCard()->each->resetToPending();
+                $request->setRelation('family', $family);
+                $request->reopenWithChildren();
+            } else {
+                $family->clearExclusion();
             }
-
-            $family->clearExclusion();
 
             return [$family, $request];
         });
