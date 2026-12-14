@@ -147,7 +147,7 @@ class SlotAssignmentService
      */
     public function getFamiliesNeedingSlots(Season $season): int
     {
-        return GiftRequest::withReceivedGifts($season)->count();
+        return GiftRequest::withGiftsToPickUp($season)->count();
     }
 
     /**
@@ -167,11 +167,11 @@ class SlotAssignmentService
     }
 
     /**
-     * Get unassigned gift requests with received children (lazy cursor).
+     * Get unassigned gift requests with gifts to pick up (printed or received children, lazy cursor).
      */
     protected function getUnassignedRequests(Season $season): \Illuminate\Support\LazyCollection
     {
-        return GiftRequest::withReceivedGifts($season)
+        return GiftRequest::withGiftsToPickUp($season)
             ->whereNull('slot_start_datetime')
             ->cursor();
     }

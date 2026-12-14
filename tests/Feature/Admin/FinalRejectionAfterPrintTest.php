@@ -190,14 +190,18 @@ test('a finally rejected family gets no pickup slot nor confirmation email', fun
     Mail::fake();
     ($this->legacyFinalRejection)();
 
-    expect(app(SlotAssignmentService::class)->getFamiliesNeedingSlots($this->season))->toBe(1);
+    // Martin (received) and Bernard (printed, considered received) remain, Dupont is left out
+    expect(app(SlotAssignmentService::class)->getFamiliesNeedingSlots($this->season))->toBe(2);
 
     Livewire::test(SendConfirmations::class)
-        ->assertSet('familyCount', 1)
+        ->assertSet('familyCount', 2)
         ->call('sendEmails');
 
-    Mail::assertQueued(GiftReceivedMail::class, 1);
+    Mail::assertQueued(GiftReceivedMail::class, 2);
     Mail::assertQueued(GiftReceivedMail::class, fn ($mail) => $mail->hasTo('martin@example.com'));
+    Mail::assertQueued(GiftReceivedMail::class, fn ($mail) => $mail->hasTo('bernard@example.com'));
+    Mail::assertNotQueued(GiftReceivedMail::class, fn ($mail) => $mail->hasTo('dupont@example.com'));
+    expect($this->printed->fresh()->confirmation_email_sent_at)->toBeNull();
     expect($this->received->fresh()->confirmation_email_sent_at)->toBeNull();
 });
 

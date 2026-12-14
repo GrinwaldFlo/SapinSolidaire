@@ -292,8 +292,8 @@ Cette interface permet de notifier les familles de la réception de leurs cadeau
 - Nom, téléphone et e-mail du responsable
 
 **Affichage**
-- Liste de toutes les familles ayant des enfants avec le statut **Reçu**
-- Nombre d'enfants par famille
+- Liste de toutes les familles ayant des enfants avec le statut **Imprimé** ou **Reçu** (un cadeau imprimé pas encore réceptionné est considéré comme reçu : la famille l'aura de toute façon)
+- Nombre d'enfants par famille (statut **Imprimé** ou **Reçu**)
 - Date de récupération et heure de début/fin du créneau assigné
 - Date d'envoi du dernier e-mail de confirmation (si applicable)
 - Avertissement si le nombre de créneaux est insuffisant pour toutes les familles
@@ -302,7 +302,7 @@ Cette interface permet de notifier les familles de la réception de leurs cadeau
 - Attribution automatique d'un créneau aux familles qui n'en ont pas (à l'ouverture de la page)
 - Bouton pour recalculer tous les créneaux (avec confirmation)
 - Bouton pour prévisualiser l'e-mail qui sera envoyé
-- Bouton pour envoyer un e-mail à toutes les familles avec des enfants au statut **Reçu**
+- Bouton pour envoyer un e-mail à toutes les familles avec des enfants au statut **Imprimé** ou **Reçu**
 - La date et l'heure d'envoi sont enregistrées en base de données
 
 **Contenu de l'email**

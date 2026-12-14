@@ -37,6 +37,17 @@ class GiftRequest extends Model
     ];
 
     /**
+     * Child statuses whose gift is ready to be picked up: a printed gift not yet marked received is
+     * considered received (the family gets it anyway), so it needs a pickup slot and a confirmation email.
+     *
+     * @var array<int, string>
+     */
+    public const PICKUP_CHILD_STATUSES = [
+        Child::STATUS_PRINTED,
+        Child::STATUS_RECEIVED,
+    ];
+
+    /**
      * @var array<int, string>
      */
     protected $fillable = [
@@ -180,13 +191,22 @@ class GiftRequest extends Model
     }
 
     /**
-     * Requests of the season in distribution with at least one received gift: they need a pickup slot
-     * and a confirmation email.
+     * Requests of the season in distribution with at least one received gift (gifts to deliver).
      */
     public function scopeWithReceivedGifts(Builder $query, Season $season): Builder
     {
         return $query->inDistribution($season)
             ->whereHas('children', fn (Builder $q) => $q->where('status', Child::STATUS_RECEIVED));
+    }
+
+    /**
+     * Requests of the season in distribution with at least one gift to pick up (printed or received,
+     * PICKUP_CHILD_STATUSES): they need a pickup slot and a confirmation email.
+     */
+    public function scopeWithGiftsToPickUp(Builder $query, Season $season): Builder
+    {
+        return $query->inDistribution($season)
+            ->whereHas('children', fn (Builder $q) => $q->whereIn('status', self::PICKUP_CHILD_STATUSES));
     }
 
     /**

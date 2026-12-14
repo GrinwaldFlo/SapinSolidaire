@@ -1,0 +1,136 @@
+<?php
+
+use App\Livewire\Admin\SendConfirmations;
+use App\Mail\GiftReceivedMail;
+use App\Models\Child;
+use App\Models\Family;
+use App\Models\GiftRequest;
+use App\Models\Role;
+use App\Models\Season;
+use App\Models\User;
+use App\Services\SlotAssignmentService;
+use Illuminate\Support\Facades\Mail;
+use Livewire\Livewire;
+
+/**
+ * Confirmation page: families with gifts to pick up (printed or received children) get a pickup slot
+ * and the confirmation email; a printed gift not yet marked received is considered received.
+ */
+beforeEach(function () {
+    Role::firstOrCreate(['name' => Role::ORGANIZER]);
+    $organizer = User::factory()->create();
+    $organizer->assignRole(Role::ORGANIZER);
+    $this->actingAs($organizer);
+
+    $this->season = Season::create([
+        'name' => 'Noël 2026',
+        'start_date' => now()->subDays(10),
+        'end_date' => now()->addDays(20),
+        'family_limit_per_slot' => 10,
+        'slot_duration_minutes' => 30,
+    ]);
+    $this->season->pickupSlots()->create([
+        'start_datetime' => now()->addDays(5)->setTime(14, 0),
+        'end_datetime' => now()->addDays(5)->setTime(16, 0),
+    ]);
+
+    $this->familyNumber = 0;
+
+    // One family per name, its children given by status
+    $this->createFamily = function (string $name, array $childStatuses): GiftRequest {
+        $family = Family::create([
+            'email' => strtolower($name).'@example.com',
+            'first_name' => 'Anne',
+            'last_name' => $name,
+            'street_name' => 'Rue de la Gare',
+            'house_no' => '1',
+            'postal_code' => '1000',
+            'city' => 'Lausanne',
+            'phone' => '+41791234567',
+        ]);
+
+        $request = GiftRequest::create([
+            'family_id' => $family->id,
+            'season_id' => $this->season->id,
+            'family_number' => ++$this->familyNumber,
+            'status' => GiftRequest::STATUS_VALIDATED,
+        ]);
+
+        foreach ($childStatuses as $index => $status) {
+            Child::create([
+                'gift_request_id' => $request->id,
+                'first_name' => $name.' '.($index + 1),
+                'gender' => Child::GENDER_GIRL,
+                'birth_year' => 2018,
+                'gift' => 'Vélo',
+                'status' => $status,
+                'child_number' => $index + 1,
+                'code' => sprintf('Y%04d/%d', $request->family_number, $index + 1),
+            ]);
+        }
+
+        return $request;
+    };
+
+    $this->received = ($this->createFamily)('Martin', [Child::STATUS_RECEIVED]);
+    $this->printed = ($this->createFamily)('Bernard', [Child::STATUS_PRINTED]);
+    $this->mixed = ($this->createFamily)('Rossi', [Child::STATUS_PRINTED, Child::STATUS_RECEIVED, Child::STATUS_GIVEN]);
+    $this->validated = ($this->createFamily)('Dupont', [Child::STATUS_VALIDATED]);
+    $this->given = ($this->createFamily)('Favre', [Child::STATUS_GIVEN]);
+});
+
+test('families with printed or received gifts are listed, the others are not', function () {
+    Livewire::test(SendConfirmations::class)
+        ->assertSet('familyCount', 3)
+        ->assertSee(['Anne Martin', 'Anne Bernard', 'Anne Rossi'])
+        ->assertDontSee(['Anne Dupont', 'Anne Favre']);
+});
+
+test('printed and received children are counted, given ones are not', function () {
+    $families = Livewire::test(SendConfirmations::class)->viewData('families')->keyBy('family_name');
+
+    expect($families['Anne Rossi']['children_count'])->toBe(2)
+        ->and($families['Anne Bernard']['children_count'])->toBe(1);
+});
+
+test('families with printed or received gifts get a pickup slot', function () {
+    expect(app(SlotAssignmentService::class)->getFamiliesNeedingSlots($this->season))->toBe(3);
+
+    Livewire::test(SendConfirmations::class);
+
+    foreach ([$this->received, $this->printed, $this->mixed] as $request) {
+        expect($request->fresh()->slot_start_datetime)->not->toBeNull();
+    }
+    foreach ([$this->validated, $this->given] as $request) {
+        expect($request->fresh()->slot_start_datetime)->toBeNull();
+    }
+});
+
+test('the confirmation email is sent to families with printed or received gifts', function () {
+    Mail::fake();
+
+    Livewire::test(SendConfirmations::class)->call('sendEmails');
+
+    Mail::assertQueued(GiftReceivedMail::class, 3);
+    foreach (['martin', 'bernard', 'rossi'] as $name) {
+        Mail::assertQueued(GiftReceivedMail::class, fn ($mail) => $mail->hasTo($name.'@example.com'));
+    }
+
+    $rossi = $this->mixed->children()->get()->keyBy('status');
+    expect($rossi[Child::STATUS_PRINTED]->confirmation_email_sent_at)->not->toBeNull()
+        ->and($rossi[Child::STATUS_RECEIVED]->confirmation_email_sent_at)->not->toBeNull()
+        ->and($rossi[Child::STATUS_GIVEN]->confirmation_email_sent_at)->toBeNull()
+        ->and($this->printed->children()->first()->confirmation_email_sent_at)->not->toBeNull()
+        ->and($this->validated->children()->first()->confirmation_email_sent_at)->toBeNull();
+});
+
+test('a family with only printed gifts can be previewed', function () {
+    $this->received->children()->update(['status' => Child::STATUS_GIVEN]);
+    $this->mixed->children()->update(['status' => Child::STATUS_GIVEN]);
+
+    Livewire::test(SendConfirmations::class)
+        ->assertSet('familyCount', 1)
+        ->call('showEmailPreview')
+        ->assertSet('showPreview', true)
+        ->assertDontSee('Aucune famille à prévisualiser');
+});

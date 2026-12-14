@@ -3,7 +3,6 @@
 namespace App\Livewire\Admin;
 
 use App\Mail\GiftReceivedMail;
-use App\Models\Child;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\SentMailLog;
@@ -45,7 +44,7 @@ class SendConfirmations extends Component
         $service = app(SlotAssignmentService::class);
         $summary = $service->getSummary($this->activeSeason);
 
-        $this->familyCount = $this->getReceivedFamiliesQuery()->count();
+        $this->familyCount = $this->getPickupFamiliesQuery()->count();
         $this->totalCapacity = $summary['total_capacity'];
         $this->familiesNeeded = $summary['families_needed'];
         $this->hasEnoughSlots = $summary['has_enough'];
@@ -82,10 +81,8 @@ class SendConfirmations extends Component
 
         $this->sending = true;
 
-        $requests = $this->getReceivedFamiliesQuery()
-            ->with(['family', 'children' => function ($q) {
-                $q->where('status', Child::STATUS_RECEIVED);
-            }])
+        $requests = $this->getPickupFamiliesQuery()
+            ->with(['family', 'children' => fn ($q) => $this->whereGiftToPickUp($q)])
             ->get();
 
         $mailer = app(FamilyMailer::class);
@@ -97,9 +94,8 @@ class SendConfirmations extends Component
                 SentMailLog::PURPOSE_GIFT_CONFIRMATION
             );
 
-            // Update confirmation timestamp on all received children
-            $request->children()
-                ->where('status', Child::STATUS_RECEIVED)
+            // Update confirmation timestamp on all children whose gift is to pick up (printed or received)
+            $this->whereGiftToPickUp($request->children())
                 ->update(['confirmation_email_sent_at' => now()]);
 
             $sent++;
@@ -116,10 +112,8 @@ class SendConfirmations extends Component
             return;
         }
 
-        $request = $this->getReceivedFamiliesQuery()
-            ->with(['family', 'children' => function ($q) {
-                $q->where('status', Child::STATUS_RECEIVED);
-            }])
+        $request = $this->getPickupFamiliesQuery()
+            ->with(['family', 'children' => fn ($q) => $this->whereGiftToPickUp($q)])
             ->first();
 
         if (! $request) {
@@ -141,11 +135,20 @@ class SendConfirmations extends Component
     }
 
     /**
-     * Get gift requests with received children for the active season.
+     * Get gift requests with gifts to pick up (printed or received children) for the active season:
+     * a printed gift not yet marked received is considered received.
      */
-    protected function getReceivedFamiliesQuery()
+    protected function getPickupFamiliesQuery()
     {
-        return GiftRequest::withReceivedGifts($this->activeSeason);
+        return GiftRequest::withGiftsToPickUp($this->activeSeason);
+    }
+
+    /**
+     * Restrict a children query to the gifts to pick up (GiftRequest::PICKUP_CHILD_STATUSES).
+     */
+    protected function whereGiftToPickUp($query)
+    {
+        return $query->whereIn('status', GiftRequest::PICKUP_CHILD_STATUSES);
     }
 
     public function render()
@@ -153,16 +156,12 @@ class SendConfirmations extends Component
         $families = collect();
 
         if ($this->activeSeason) {
-            $families = $this->getReceivedFamiliesQuery()
+            $families = $this->getPickupFamiliesQuery()
                 ->with(['family' => function ($q) {
                     $q->select('id', 'first_name', 'last_name', 'email');
                 }])
-                ->withCount(['children as received_children_count' => function ($q) {
-                    $q->where('status', Child::STATUS_RECEIVED);
-                }])
-                ->withMax(['children as last_confirmation_email' => function ($q) {
-                    $q->where('status', Child::STATUS_RECEIVED);
-                }], 'confirmation_email_sent_at')
+                ->withCount(['children as received_children_count' => fn ($q) => $this->whereGiftToPickUp($q)])
+                ->withMax(['children as last_confirmation_email' => fn ($q) => $this->whereGiftToPickUp($q)], 'confirmation_email_sent_at')
                 ->get()
                 ->map(function (GiftRequest $request) {
                     return [
