@@ -299,7 +299,7 @@ Cette interface permet de notifier les familles de la réception de leurs cadeau
 - Avertissement si le nombre de créneaux est insuffisant pour toutes les familles
 
 **Actions**
-- Attribution automatique d'un créneau aux familles qui n'en ont pas (à l'ouverture de la page)
+- Attribution automatique d'un créneau aux familles qui n'en ont pas (à l'ouverture de la page) : les familles sont prises dans un ordre aléatoire, chaque créneau est rempli jusqu'à la limite de familles avant de passer au suivant
 - Bouton pour recalculer tous les créneaux (avec confirmation)
 - Bouton pour prévisualiser l'e-mail qui sera envoyé
 - Bouton pour envoyer un e-mail à toutes les familles avec des enfants au statut **Imprimé** ou **Reçu**

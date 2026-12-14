@@ -20,9 +20,9 @@
     <div class="card !p-6">
         <div class="text-center mb-6">
             <div class="text-4xl mb-4">📧</div>
-            <h2 class="section-title"> {{ $familyCount }} famille(s) avec cadeaux reçus
+            <h2 class="section-title"> {{ $familyCount }} famille(s) avec cadeaux prêts
             </h2>
-            <p class="text-muted"> Envoyez un e-mail de confirmation aux familles dont les cadeaux sont arrivés.
+            <p class="text-muted"> Envoyez un e-mail de confirmation aux familles dont les cadeaux sont prêts (imprimés ou reçus).
             </p>
         </div>
 

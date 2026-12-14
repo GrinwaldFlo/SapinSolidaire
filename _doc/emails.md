@@ -151,7 +151,7 @@ L'équipe Sapin Solidaire
 **Contenu** : nom de la famille, date et heure du créneau de retrait attribué, adresse de retrait (avec lien de carte et d'agenda), rappels (pièce d'identité, grand sac), coordonnées du responsable (nom, téléphone, e-mail)
 
 **Notes** :
-- Les créneaux sont attribués automatiquement selon les plages horaires, la durée d'un créneau et la limite de familles par créneau de la saison
+- Les créneaux sont attribués automatiquement selon les plages horaires, la durée d'un créneau et la limite de familles par créneau de la saison, aux familles prises dans un ordre aléatoire
 - La date d'envoi est enregistrée dans `children.confirmation_email_sent_at`
 - Les codes des enfants sont des numéros (préfixe + numéro de famille + « / » + numéro de l'enfant), attribués à l'impression des cartes
 

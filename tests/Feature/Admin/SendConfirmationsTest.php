@@ -82,6 +82,7 @@ beforeEach(function () {
 test('families with printed or received gifts are listed, the others are not', function () {
     Livewire::test(SendConfirmations::class)
         ->assertSet('familyCount', 3)
+        ->assertSee('3 famille(s) avec cadeaux prêts')
         ->assertSee(['Anne Martin', 'Anne Bernard', 'Anne Rossi'])
         ->assertDontSee(['Anne Dupont', 'Anne Favre']);
 });
@@ -133,4 +134,29 @@ test('a family with only printed gifts can be previewed', function () {
         ->call('showEmailPreview')
         ->assertSet('showPreview', true)
         ->assertDontSee('Aucune famille à prévisualiser');
+});
+
+test('families are assigned to the slots in random order, earliest slots first', function () {
+    GiftRequest::query()->delete();
+    $this->season->update(['family_limit_per_slot' => 1]);
+    $this->season->pickupSlots()->delete();
+    $this->season->pickupSlots()->create([
+        'start_datetime' => now()->addDays(5)->setTime(14, 0),
+        'end_datetime' => now()->addDays(5)->setTime(21, 0),
+    ]);
+
+    // Created in order: without shuffling, the slots would follow this order
+    $requests = collect(range(1, 12))
+        ->map(fn (int $index) => ($this->createFamily)('Famille'.$index, [Child::STATUS_RECEIVED]));
+
+    expect(app(SlotAssignmentService::class)->assignUnassigned($this->season))->toBe(12);
+
+    $slots = $requests->map(fn (GiftRequest $request) => $request->fresh()->slot_start_datetime->format('H:i'));
+
+    // The 12 earliest sub-slots of 30 minutes are used (14:00 to 19:30), one family each
+    expect($slots->sort()->values()->all())->toBe(
+        collect(range(0, 11))->map(fn (int $i) => now()->setTime(14, 0)->addMinutes(30 * $i)->format('H:i'))->all()
+    )
+        // 1 chance in 12! that a random order matches the creation order
+        ->and($slots->all())->not->toBe($slots->sort()->values()->all());
 });

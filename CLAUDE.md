@@ -212,7 +212,7 @@ Validation (gift validation):
 ### Confirmation flow
 
 - SendConfirmations lists the families with gifts to pick up: children printed or received (GiftRequest::PICKUP_CHILD_STATUSES, scope withGiftsToPickUp); a printed gift not yet marked received is considered received.
-- SendConfirmations auto-assigns pickup sub-slots via SlotAssignmentService (same families).
+- SendConfirmations auto-assigns pickup sub-slots via SlotAssignmentService (same families, taken in random order; sub-slots filled from the earliest up to the family limit; recalculation reshuffles every family).
 - Capacity summary compares available sub-slots vs families needing slots.
 - Queues GiftReceivedMail and stamps confirmation_email_sent_at.
 
@@ -227,7 +227,7 @@ Validation (gift validation):
 ## Services Overview
 
 - SeasonService: current season status + overlap checks + getRegistrationClosedMessage() (closed when admin block setting is on or modification_deadline passed; new families blocked, registered families see their request read-only; once modification_deadline has passed, Home also hides the access link form and sendLink refuses requests, even if the admin block is on too). When the season max_gifts is reached, only families without a request this season are blocked; registered families keep editing but cannot add children (getGiftLimitReachedMessage(), GiftRequestForm::$giftLimitMessage). Submissions are accepted even if they go over the limit, as long as it was not already reached.
-- SlotAssignmentService: lazy, capacity-aware assignment and recalculation of pickup slot windows.
+- SlotAssignmentService: lazy, capacity-aware assignment (families in random order) and recalculation of pickup slot windows.
 - AddressValidationService: Swiss Post API validation.
 - PhoneValidationService: CH parsing/validation/formatting.
 - FamilyMailer: queueForRequest() / queueForEmail() queue a family email and record it in SentMailLog + AdminActionLog.

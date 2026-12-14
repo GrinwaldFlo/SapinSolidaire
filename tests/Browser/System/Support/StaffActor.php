@@ -174,7 +174,7 @@ final class StaffActor
     public function sendConfirmations(int $expectedFamilies): self
     {
         $this->open('/admin/confirmations', 'Envoi des confirmations')
-            ->browser->see("{$expectedFamilies} famille(s) avec cadeaux reçus")
+            ->browser->see("{$expectedFamilies} famille(s) avec cadeaux prêts")
             ->clickButton('Envoyer les e-mails')
             ->see("{$expectedFamilies} e-mail(s) envoyé(s) avec succès");
 
