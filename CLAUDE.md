@@ -212,7 +212,7 @@ Validation (gift validation):
 ### Confirmation flow
 
 - SendConfirmations lists the families with gifts to pick up: children printed or received (GiftRequest::PICKUP_CHILD_STATUSES, scope withGiftsToPickUp); a printed gift not yet marked received is considered received.
-- SendConfirmations auto-assigns pickup sub-slots via SlotAssignmentService (same families, taken in random order; sub-slots filled from the earliest up to the family limit; recalculation reshuffles every family).
+- SendConfirmations auto-assigns pickup sub-slots via SlotAssignmentService (same families, taken in random order; sub-slots filled from the earliest up to the family limit; recalculation reshuffles every family; it is hidden and refused once a confirmation email was sent in the season, Season::hasSentConfirmationEmails()).
 - Capacity summary compares available sub-slots vs families needing slots.
 - Queues GiftReceivedMail and stamps confirmation_email_sent_at.
 
@@ -272,7 +272,7 @@ Admin components:
 - GiftReception: printed -> received transitions.
 - GiftDelivery: received -> given transitions.
 - ChildrenMonitoring: searchable/paginated child list + monitoring PDF export. Admin only, active season only: gift edit pen, refused child reset to pending, and counter-clockwise arrow to step back a distribution status (received -> printed, given -> received, Child::REVERTIBLE_DISTRIBUTION_STATUSES), logged as AdminActionLog::ACTION_CHILD_STATUS_REVERTED. Blade components x-admin.child-status-actions (badge + action) and x-admin.icon-button (shared icon-only button, icon: pen, refresh, undo).
-- SendConfirmations: slot computation + confirmation email queue (families with printed or received children).
+- SendConfirmations: slot computation + confirmation email queue (families with printed or received children; list shows the family number and is sorted by slot, families without slot last, then family number).
 - SeasonManagement: season CRUD + pickup window CRUD + overlap prevention.
 - SettingsManagement: application settings + city validation + code regeneration on prefix/padding changes.
 - TextsManagement: one tab per CustomText group (?tab=, short 'tab' label of the group), all tabs saved together (on a validation error the first tab in error is opened); customizable texts (home intro, registration block reason, season messages, form messages, email subjects/paragraphs, single footer shared by all emails) backed by CustomText.

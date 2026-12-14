@@ -6,6 +6,11 @@
         {{ session('message') }}
     </div>
     @endif
+    @if(session()->has('error'))
+    <div class="notice-error">
+        {{ session('error') }}
+    </div>
+    @endif
     @if(!$activeSeason)
     <div class="notice-warning"> Aucune saison n'est actuellement active.
     </div>
@@ -36,9 +41,15 @@
             <button wire:click="showEmailPreview" class="btn-blue"> 👁️ Prévisualiser l'e-mail
             </button>
             @endif
+            @unless($confirmationsSent)
             <button wire:click="recalculateSlots" wire:confirm="Êtes-vous sûr de vouloir recalculer tous les créneaux ? Les assignations existantes seront réinitialisées." class="btn-warning"> 🔄 Recalculer les créneaux
             </button>
+            @endunless
         </div>
+        @if($confirmationsSent)
+        <p class="field-help text-center"> Des e-mails de confirmation ont déjà été envoyés : les créneaux ne peuvent plus être recalculés. Les nouvelles familles reçoivent un créneau libre à l'ouverture de la page.
+        </p>
+        @endif
     </div>
 
     {{-- Email preview modal --}}
@@ -63,6 +74,7 @@
         <table class="min-w-full divide-y divide-gray-200 dark:divide-zinc-700">
             <thead class="bg-gray-50 dark:bg-zinc-700">
                 <tr>
+                    <th class="table-header">N° famille</th>
                     <th class="table-header">Famille</th>
                     <th class="table-header">Enfants</th>
                     <th class="table-header">Date de récupération</th>
@@ -73,6 +85,7 @@
             <tbody class="divide-y divide-gray-200 dark:divide-zinc-700">
                 @foreach($families as $family)
                 <tr>
+                    <td class="table-cell">{{ $family['family_number'] ?? '-' }}</td>
                     <td class="table-cell">
                         <div>{{ $family['family_name'] }}</div>
                         <div class="text-sm text-muted">{{ $family['family_email'] }}</div>

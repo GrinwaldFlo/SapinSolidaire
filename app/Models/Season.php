@@ -77,6 +77,15 @@ class Season extends Model
     }
 
     /**
+     * Check if a gift confirmation email (pickup slot) has already been sent to a family of the season:
+     * the slots can then no longer be recalculated.
+     */
+    public function hasSentConfirmationEmails(): bool
+    {
+        return $this->children()->whereNotNull('children.confirmation_email_sent_at')->exists();
+    }
+
+    /**
      * Get pickup slots for this season.
      */
     public function pickupSlots(): HasMany

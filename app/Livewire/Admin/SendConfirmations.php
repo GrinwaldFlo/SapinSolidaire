@@ -24,6 +24,8 @@ class SendConfirmations extends Component
 
     public int $familiesNeeded = 0;
 
+    public bool $confirmationsSent = false;
+
     public ?string $previewHtml = null;
 
     public bool $showPreview = false;
@@ -48,6 +50,7 @@ class SendConfirmations extends Component
         $this->totalCapacity = $summary['total_capacity'];
         $this->familiesNeeded = $summary['families_needed'];
         $this->hasEnoughSlots = $summary['has_enough'];
+        $this->confirmationsSent = $this->activeSeason->hasSentConfirmationEmails();
     }
 
     protected function autoAssignSlots(): void
@@ -63,6 +66,14 @@ class SendConfirmations extends Component
     public function recalculateSlots(): void
     {
         if (! $this->activeSeason) {
+            return;
+        }
+
+        // The families already know their slot: never move them (checked again, the page may be stale)
+        if ($this->activeSeason->hasSentConfirmationEmails()) {
+            $this->loadData();
+            session()->flash('error', 'Les créneaux ne peuvent plus être recalculés : des e-mails de confirmation ont déjà été envoyés.');
+
             return;
         }
 
@@ -162,9 +173,14 @@ class SendConfirmations extends Component
                 }])
                 ->withCount(['children as received_children_count' => fn ($q) => $this->whereGiftToPickUp($q)])
                 ->withMax(['children as last_confirmation_email' => fn ($q) => $this->whereGiftToPickUp($q)], 'confirmation_email_sent_at')
+                // Sorted by slot (families without a slot last), then by family number
+                ->orderByRaw('slot_start_datetime IS NULL')
+                ->orderBy('slot_start_datetime')
+                ->orderBy('family_number')
                 ->get()
                 ->map(function (GiftRequest $request) {
                     return [
+                        'family_number' => $request->family_number,
                         'family_name' => $request->family->full_name,
                         'family_email' => $request->family->email,
                         'children_count' => $request->received_children_count,

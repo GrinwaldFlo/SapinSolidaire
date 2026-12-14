@@ -160,3 +160,67 @@ test('families are assigned to the slots in random order, earliest slots first',
         // 1 chance in 12! that a random order matches the creation order
         ->and($slots->all())->not->toBe($slots->sort()->values()->all());
 });
+
+test('the list shows the family number and is sorted by slot, families without a slot last', function () {
+    $day = now()->addDays(5);
+    $this->received->update(['slot_start_datetime' => $day->copy()->setTime(15, 0), 'slot_end_datetime' => $day->copy()->setTime(15, 30)]);
+    $this->mixed->update(['slot_start_datetime' => $day->copy()->setTime(14, 0), 'slot_end_datetime' => $day->copy()->setTime(14, 30)]);
+    // Bernard keeps no slot: the slots are full
+    $this->season->update(['family_limit_per_slot' => 1]);
+    $this->season->pickupSlots()->delete();
+    $this->season->pickupSlots()->create(['start_datetime' => $day->copy()->setTime(14, 0), 'end_datetime' => $day->copy()->setTime(14, 30)]);
+    $this->season->pickupSlots()->create(['start_datetime' => $day->copy()->setTime(15, 0), 'end_datetime' => $day->copy()->setTime(15, 30)]);
+
+    $families = Livewire::test(SendConfirmations::class)
+        ->assertSeeHtml('N° famille')
+        ->viewData('families');
+
+    expect($families->pluck('family_name')->all())->toBe(['Anne Rossi', 'Anne Martin', 'Anne Bernard'])
+        ->and($families->pluck('family_number')->all())->toBe([
+            $this->mixed->family_number, $this->received->family_number, $this->printed->family_number,
+        ])
+        ->and($families->last()['slot_start'])->toBeNull();
+});
+
+test('the slots can be recalculated while no confirmation email was sent', function () {
+    Livewire::test(SendConfirmations::class)
+        ->assertSet('confirmationsSent', false)
+        ->assertSee('Recalculer les créneaux')
+        ->call('recalculateSlots')
+        ->assertSee('Créneaux recalculés : 3 famille(s) assignée(s).');
+});
+
+test('the recalculation is hidden once a confirmation email was sent', function () {
+    Mail::fake();
+
+    Livewire::test(SendConfirmations::class)
+        ->call('sendEmails')
+        ->assertSet('confirmationsSent', true)
+        ->assertDontSee('Recalculer les créneaux')
+        ->assertSee('les créneaux ne peuvent plus être recalculés');
+});
+
+test('the recalculation is refused once a confirmation email was sent, even from a stale page', function () {
+    $component = Livewire::test(SendConfirmations::class)->assertSet('confirmationsSent', false);
+    $slots = GiftRequest::pluck('slot_start_datetime', 'id')->map(fn ($slot) => (string) $slot)->all();
+
+    // Another organizer sends the emails meanwhile
+    $this->received->children()->update(['confirmation_email_sent_at' => now()]);
+
+    $component->call('recalculateSlots')
+        ->assertSet('confirmationsSent', true)
+        ->assertSee('Les créneaux ne peuvent plus être recalculés')
+        ->assertDontSee('Créneaux recalculés');
+
+    expect(GiftRequest::pluck('slot_start_datetime', 'id')->map(fn ($slot) => (string) $slot)->all())->toBe($slots);
+});
+
+test('a confirmation email of another season does not block the recalculation', function () {
+    $other = Season::create(['name' => 'Noël 2025', 'start_date' => now()->subYear(), 'end_date' => now()->subYear()->addMonth()]);
+    $this->received->update(['season_id' => $other->id]);
+    $this->received->children()->update(['confirmation_email_sent_at' => now()->subYear()]);
+
+    Livewire::test(SendConfirmations::class)
+        ->assertSet('confirmationsSent', false)
+        ->assertSee('Recalculer les créneaux');
+});
