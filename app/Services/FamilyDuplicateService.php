@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\Child;
 use App\Models\Family;
 use App\Models\FamilyDuplicateDismissal;
+use App\Models\GiftRequest;
+use App\Models\Season;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -12,6 +14,20 @@ class FamilyDuplicateService
 {
     /** Minimum similarity score (%) for two families to be reported as potential duplicates. */
     public const DEFAULT_THRESHOLD = 55.0;
+
+    /**
+     * Merge choice taking the exclusion state (excluded or not, with its reason) of the removed family.
+     */
+    public const EXCLUSION_FIELD = 'exclusion';
+
+    /**
+     * Reason given to the active-season request finally rejected by a merge when the exclusion has none.
+     */
+    public const DEFAULT_EXCLUSION_REASON = 'Famille exclue';
+
+    public const MERGE_REQUEST_REJECTED = 'request_rejected';
+
+    public const MERGE_REQUEST_REOPENED = 'request_reopened';
 
     /**
      * Find all duplicate pairs sorted by descending score.
@@ -246,12 +262,21 @@ class FamilyDuplicateService
 
     /**
      * Merge familyB into familyA.
+     * The kept family keeps its own exclusion state unless EXCLUSION_FIELD is chosen; its active-season
+     * request then follows that state (alignActiveRequestWithExclusion()).
      *
-     * @param  array<string, string>  $chosenFields  Fields to take from familyB (keys: email, first_name, …)
+     * @param  array<int, string>  $chosenFields  Fields to take from familyB (email, first_name, …, EXCLUSION_FIELD)
+     * @return string|null What the merge did to the active-season request (see alignActiveRequestWithExclusion())
      */
-    public function merge(Family $keepFamily, Family $removeFamily, array $chosenFields = []): void
+    public function merge(Family $keepFamily, Family $removeFamily, array $chosenFields = []): ?string
     {
-        DB::transaction(function () use ($keepFamily, $removeFamily, $chosenFields) {
+        return DB::transaction(function () use ($keepFamily, $removeFamily, $chosenFields) {
+            // Same lock order as the label printing: a final rejection frees numbers
+            $activeSeason = Season::getActive();
+            if ($activeSeason) {
+                Season::lockForNumbering($activeSeason->id);
+            }
+
             // Apply chosen fields on the kept family
             $familyFields = ['email', 'first_name', 'last_name', 'phone', 'street_name', 'house_no', 'postal_code', 'city'];
             foreach ($familyFields as $field) {
@@ -259,8 +284,7 @@ class FamilyDuplicateService
                     $keepFamily->$field = $removeFamily->$field;
                 }
             }
-            // An exclusion on either family must survive the merge
-            if (! $keepFamily->isExcluded() && $removeFamily->isExcluded()) {
+            if (in_array(self::EXCLUSION_FIELD, $chosenFields, true)) {
                 $keepFamily->excluded_at = $removeFamily->excluded_at;
                 $keepFamily->exclusion_reason = $removeFamily->exclusion_reason;
             }
@@ -284,6 +308,55 @@ class FamilyDuplicateService
             }
 
             $removeFamily->delete();
+
+            return $activeSeason ? $this->alignActiveRequestWithExclusion($keepFamily, $activeSeason) : null;
         });
+    }
+
+    /**
+     * Make the active-season request of the merged family follow its exclusion state:
+     * - excluded: the request is finally rejected (every child refused, numbers freed), the exclusion
+     *   keeps its date and reason; an already finally rejected request gets the children moved into
+     *   it refused too;
+     * - not excluded: a finally rejected request goes back to family validation, as "Lever l'exclusion".
+     *
+     * @return string|null MERGE_REQUEST_REJECTED / MERGE_REQUEST_REOPENED, null when nothing changed
+     */
+    private function alignActiveRequestWithExclusion(Family $family, Season $season): ?string
+    {
+        $request = GiftRequest::with('children')
+            ->where('family_id', $family->id)
+            ->where('season_id', $season->id)
+            ->lockForUpdate()
+            ->first();
+
+        if (! $request) {
+            return null;
+        }
+
+        $request->setRelation('family', $family);
+        $isFinal = $request->status === GiftRequest::STATUS_REJECTED_FINAL;
+
+        if ($family->isExcluded() && $isFinal) {
+            $request->releaseFinalRejection();
+
+            return null;
+        }
+
+        if ($family->isExcluded()) {
+            $excludedAt = $family->excluded_at;
+            $request->rejectFinally($family->exclusion_reason ?: self::DEFAULT_EXCLUSION_REASON);
+            $family->forceFill(['excluded_at' => $excludedAt])->save();
+
+            return self::MERGE_REQUEST_REJECTED;
+        }
+
+        if ($isFinal) {
+            $request->reopenWithChildren();
+
+            return self::MERGE_REQUEST_REOPENED;
+        }
+
+        return null;
     }
 }

@@ -735,3 +735,103 @@ it('LIM-15 : doublons de familles signalés, ignorés, restaurés et fusionnés'
 
     $scenario->finish();
 });
+
+it('LIM-16 : deux validateurs ne traitent pas la même famille en même temps', function () {
+    $scenario = Scenario::start('LIM-16', 'Validation des familles par deux validateurs en même temps',
+        'Deux validateurs ouvrent la validation des familles en même temps : chacun reçoit une famille différente. '
+        ."Quand il ne reste que la famille réservée par l'autre, le second validateur n'a plus rien à traiter.", EDGE_CASES_GROUP);
+    $first = TestFamily::make('lim16-premiere', 'Gilles', 'Sapintest-Premiere', [TestChild::boy('Hugo', 7, 'Trottinette')]);
+    $second = TestFamily::make('lim16-seconde', 'Hélène', 'Sapintest-Seconde', [TestChild::girl('Inès', 9, 'Livre')], address: 1);
+
+    $scenario->step('Saison ouverte, deux familles en attente de validation', [], function () use ($first, $second) {
+        $season = TestSeason::createActive('LIM-16');
+        // The oldest modification comes first in the queue
+        $first->createInDatabase($season, GiftRequest::STATUS_PENDING, Child::STATUS_PENDING)
+            ->forceFill(['updated_at' => now()->subMinutes(10)])->saveQuietly();
+        $second->createInDatabase($season, GiftRequest::STATUS_PENDING, Child::STATUS_PENDING)
+            ->forceFill(['updated_at' => now()->subMinutes(5)])->saveQuietly();
+    });
+
+    $admin = $scenario->step('Le premier validateur ouvre la validation : la première famille lui est réservée', ['EXI-VAF-01', 'EXI-VAF-06'], function () use ($first, $second) {
+        $admin = StaffActor::admin()->open('/admin/validation-familles', '2 famille(s) en attente');
+        $admin->browser->see($first->email)->dontSee($second->email);
+
+        return $admin;
+    });
+
+    $validator = $scenario->step('Le second validateur ouvre la page en même temps : il reçoit la seconde famille, pas la première', ['EXI-VAF-06'], function () use ($first, $second) {
+        $validator = StaffActor::withRoles('lim16-validateur-familles', [Role::FAMILY_VALIDATOR])
+            ->open('/admin/validation-familles', '2 famille(s) en attente');
+        $validator->browser->see($second->email)->dontSee($first->email);
+
+        return $validator;
+    });
+
+    $scenario->step('Le second validateur valide sa famille ; la famille réservée par le premier ne lui est pas présentée', ['EXI-VAF-02', 'EXI-VAF-06'], function () use ($validator, $first, $second) {
+        $validator->browser->clickButton('Valider la famille')
+            ->see('1 famille(s) en attente')
+            ->see('Toutes les familles ont été traitées')
+            ->dontSee($first->email);
+
+        expect(StaffActor::requestStatus($second))->toBe(GiftRequest::STATUS_VALIDATED)
+            ->and(StaffActor::requestStatus($first))->toBe(GiftRequest::STATUS_PENDING);
+    });
+
+    $scenario->step('Le premier validateur valide la famille qui lui était réservée', ['EXI-VAF-02'], function () use ($admin, $first) {
+        $admin->browser->see($first->email)->clickButton('Valider la famille')->dontSee($first->email);
+
+        expect(StaffActor::requestStatus($first))->toBe(GiftRequest::STATUS_VALIDATED);
+    });
+
+    $scenario->finish();
+});
+
+it('LIM-17 : la famille modifie sa demande pendant la validation des cadeaux', function () {
+    $scenario = Scenario::start('LIM-17', 'Demande modifiée pendant la validation des cadeaux',
+        'Pendant que le validateur décide des cadeaux, la famille modifie son téléphone : la demande repasse en attente de validation de la famille. '
+        ."Les décisions du validateur ne sont pas enregistrées et aucun e-mail n'est envoyé ; la demande suit de nouveau le circuit de validation.", EDGE_CASES_GROUP);
+    $family = TestFamily::make('lim17-modification', 'Julien', 'Sapintest-Modification', [
+        TestChild::boy('Léo', 6, 'Camion de pompiers'),
+        TestChild::girl('Zoé', 10, 'Jeu de société'),
+    ]);
+
+    $scenario->step('Saison ouverte, famille validée avec deux enfants en attente', [], function () use ($family) {
+        $family->createInDatabase(TestSeason::createActive('LIM-17'), GiftRequest::STATUS_VALIDATED, Child::STATUS_PENDING);
+    });
+
+    $admin = $scenario->step('Le validateur choisit ses décisions sans les soumettre : Léo validé, correction pour Zoé', ['EXI-VAE-02'], function () use ($family) {
+        return StaffActor::admin()->chooseChildDecisions($family,
+            ['Léo' => 'validated', 'Zoé' => 'correction'],
+            ['Zoé' => 'Merci de préciser le jeu de société souhaité.']
+        );
+    });
+
+    $scenario->step('Pendant ce temps, la famille modifie son téléphone : la demande repasse en attente', ['EXI-FOR-12'], function () use ($family) {
+        (new FamilyActor($family))->requestAccessLink()->openLinkFromLatestMail()
+            ->modifyRequest(['#phoneWizard' => '078 765 43 21']);
+
+        expect(StaffActor::requestStatus($family))->toBe(GiftRequest::STATUS_PENDING);
+    });
+
+    $scenario->step('Le validateur soumet : ses décisions ne sont pas enregistrées et il en est averti', ['EXI-VAE-04'], function () use ($admin, $family) {
+        $admin->browser->clickButton('Soumettre la validation')
+            ->see("La famille a modifié sa demande pendant la validation : vos décisions n'ont pas été enregistrées.")
+            ->dontSee($family->email);
+
+        expect(StaffActor::childStatuses($family))->toEqual(['Léo' => Child::STATUS_PENDING, 'Zoé' => Child::STATUS_PENDING])
+            ->and(StaffActor::requestStatus($family))->toBe(GiftRequest::STATUS_PENDING)
+            ->and($family->request()->children->pluck('rejection_comment')->filter())->toBeEmpty();
+    });
+
+    $scenario->step("Aucun e-mail de correction n'est envoyé à la famille", ['EXI-VAE-04'], function () use ($family) {
+        expect(Mailbox::for($family->email)->filter(fn ($mail): bool => str_contains($mail->subject, 'nécessite une correction')))->toBeEmpty();
+    });
+
+    $scenario->step('La famille est revalidée, puis ses cadeaux sont validés', ['EXI-VAF-02', 'EXI-VAE-01'], function () use ($admin, $family) {
+        $admin->validateFamily($family)->validateAllChildren($family);
+
+        expect(StaffActor::childStatuses($family))->toEqual(['Léo' => Child::STATUS_VALIDATED, 'Zoé' => Child::STATUS_VALIDATED]);
+    });
+
+    $scenario->finish();
+});

@@ -221,6 +221,7 @@ Validation (gift validation):
 - FamilyDuplicates component runs scan on demand, caches pairs, supports merge with field-level overrides.
 - "Ignorer" stores the pair (FamilyDuplicateDismissal, order-independent, deleted with either family): findDuplicates skips it in every later scan. Only a pair of the current scan results can be dismissed. The "Paires ignorées" section of the page lists them; "Restaurer" deletes the dismissal and puts the pair back in the current results when it still reaches the threshold.
 - Merge reattaches or consolidates gift requests/children per season.
+- Exclusion on merge: never carried over silently. The dialog shows each family's exclusion (date, reason) and request statuses; "Exclusion" is a field-level choice (FamilyDuplicateService::EXCLUSION_FIELD, default: kept family's state). The active-season request then follows the merged family's state (alignActiveRequestWithExclusion): excluded -> rejectFinally (exclusion date kept, x-admin.printed-cards-warning shown before), not excluded with a finally rejected request -> GiftRequest::reopenWithChildren() (as "Lever l'exclusion"); logged in AdminActionLog. Command families:lift-exclusions-with-active-request [--dry-run] lifts the exclusion of families excluded while their active-season request is not finally rejected (state left by the former silent carry-over).
 
 ## Services Overview
 

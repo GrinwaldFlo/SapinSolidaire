@@ -2,8 +2,11 @@
 
 namespace App\Livewire\Admin;
 
+use App\Models\AdminActionLog;
 use App\Models\Family;
 use App\Models\FamilyDuplicateDismissal;
+use App\Models\GiftRequest;
+use App\Models\Season;
 use App\Services\FamilyDuplicateService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -122,7 +125,8 @@ class FamilyDuplicates extends Component
             : Family::findOrFail($this->familyAId);
 
         $service = app(FamilyDuplicateService::class);
-        $service->merge($keepFamily, $removeFamily, $this->overrideFields);
+        $requestOutcome = $service->merge($keepFamily, $removeFamily, $this->overrideFields);
+        $this->logMergeOutcome($requestOutcome, $keepFamily->fresh());
 
         // Remove all pairs involving either merged family from the cache.
         $mergedIds = [$keepFamily->id, $removeFamily->id];
@@ -131,7 +135,55 @@ class FamilyDuplicates extends Component
 
         $this->closeMerge();
 
-        session()->flash('success', 'Les deux familles ont été fusionnées avec succès.');
+        session()->flash('success', 'Les deux familles ont été fusionnées avec succès.'.match ($requestOutcome) {
+            FamilyDuplicateService::MERGE_REQUEST_REJECTED => ' La famille étant exclue, sa demande de la saison active a été refusée définitivement.',
+            FamilyDuplicateService::MERGE_REQUEST_REOPENED => ' La famille n\'étant plus exclue, sa demande de la saison active a été remise en attente.',
+            default => '',
+        });
+    }
+
+    /**
+     * Log the change the merge made to the active-season request (final rejection or reopening).
+     */
+    private function logMergeOutcome(?string $requestOutcome, ?Family $family): void
+    {
+        if ($requestOutcome === null || ! $family) {
+            return;
+        }
+
+        $request = $family->giftRequests()->where('season_id', Season::getActive()?->id)->first();
+
+        [$type, $summary] = $requestOutcome === FamilyDuplicateService::MERGE_REQUEST_REJECTED
+            ? [AdminActionLog::ACTION_FAMILY_EXCLUDED, 'Fusion de doublons, famille exclue: demande refusée définitivement']
+            : [AdminActionLog::ACTION_FAMILY_STATUS_RESET, 'Fusion de doublons, exclusion levée: demande remise en attente'];
+
+        AdminActionLog::record($type, $summary.': '.$family->full_name, $family->id, $request?->id);
+    }
+
+    /**
+     * What the merge will do, from the cached modal data and the current choices: exclusion state of
+     * the merged family and change of its active-season request (see FamilyDuplicateService::merge()).
+     *
+     * @return array{excluded: bool, exclusion_reason: ?string, rejects_request: bool, reopens_request: bool, family_number: ?int, printed_children: array<int, array<string, mixed>>}
+     */
+    private function mergeOutcome(array $keptFamily, array $removedFamily): array
+    {
+        $source = in_array(FamilyDuplicateService::EXCLUSION_FIELD, $this->overrideFields, true) ? $removedFamily : $keptFamily;
+        $activeKept = collect($keptFamily['requests'])->firstWhere('is_active_season', true);
+        $activeRemoved = collect($removedFamily['requests'])->firstWhere('is_active_season', true);
+        // On a season conflict the children are moved into the kept family's request
+        $target = $activeKept ?? $activeRemoved;
+        $isFinal = ($target['status'] ?? null) === GiftRequest::STATUS_REJECTED_FINAL;
+        $excluded = (bool) ($source['excluded'] ?? false);
+
+        return [
+            'excluded' => $excluded,
+            'exclusion_reason' => $source['exclusion_reason'] ?? null,
+            'rejects_request' => $target !== null && $excluded && ! $isFinal,
+            'reopens_request' => $target !== null && ! $excluded && $isFinal,
+            'family_number' => $target['family_number'] ?? null,
+            'printed_children' => array_merge($activeKept['printed_children'] ?? [], $activeRemoved['printed_children'] ?? []),
+        ];
     }
 
     /**
@@ -260,6 +312,8 @@ class FamilyDuplicates extends Component
     /** Full data used only inside the merge modal (loaded on demand). */
     private function serializeFamilyFull(Family $family): array
     {
+        $activeSeasonId = Season::getActive()?->id;
+
         $seasons = $family->giftRequests
             ->filter(fn ($r) => $r->season !== null)
             ->sortBy(fn ($r) => $r->season->start_date)
@@ -279,11 +333,23 @@ class FamilyDuplicates extends Component
             'postal_code' => $family->postal_code,
             'city' => $family->city,
             'seasons' => $seasons,
-            'requests' => $family->giftRequests->sortBy(fn ($r) => $r->season?->start_date)->map(fn ($r) => [
+            'excluded' => $family->isExcluded(),
+            'excluded_at' => $family->excluded_at?->format('d.m.Y'),
+            'exclusion_reason' => $family->exclusion_reason,
+            'requests' => $family->giftRequests->sortBy(fn ($r) => $r->season?->start_date)->map(fn (GiftRequest $r) => [
                 'id' => $r->id,
                 'season' => $r->season?->name ?? '—',
                 'start_date' => $r->season?->start_date,
                 'status' => $r->status,
+                'status_label' => $r->status_label,
+                'status_badge_class' => $r->status_badge_class,
+                'is_active_season' => $r->season_id === $activeSeasonId,
+                'family_number' => $r->family_number,
+                'printed_children' => $r->childrenWithPrintedCard()->map(fn ($c) => [
+                    'first_name' => $c->first_name,
+                    'code' => $c->code,
+                    'status_label' => $c->status_label,
+                ])->all(),
                 'children' => $r->children->map(fn ($c) => [
                     'first_name' => $c->first_name,
                     'birth_year' => $c->birth_year,
@@ -303,11 +369,17 @@ class FamilyDuplicates extends Component
             ? Cache::get($this->modalCacheKey())
             : null;
 
+        $mergeOutcome = $modalPair
+            ? ($this->keepSide === 'A'
+                ? $this->mergeOutcome($modalPair['familyA'], $modalPair['familyB'])
+                : $this->mergeOutcome($modalPair['familyB'], $modalPair['familyA']))
+            : null;
+
         $dismissedCount = FamilyDuplicateDismissal::count();
         $dismissals = $this->showDismissed
             ? FamilyDuplicateDismissal::with(['familyA', 'familyB', 'user'])->latest()->get()
             : collect();
 
-        return view('livewire.admin.family-duplicates', compact('pairs', 'modalPair', 'dismissedCount', 'dismissals'));
+        return view('livewire.admin.family-duplicates', compact('pairs', 'modalPair', 'mergeOutcome', 'dismissedCount', 'dismissals'));
     }
 }

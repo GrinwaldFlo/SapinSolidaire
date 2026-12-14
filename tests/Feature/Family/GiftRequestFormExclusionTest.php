@@ -101,7 +101,7 @@ test('permanent rejection flag cannot be changed from the client', function () {
         ->set('isPermanentlyRejected', false);
 })->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
 
-test('merging duplicates keeps the exclusion of the removed family', function () {
+test('merging duplicates takes the exclusion of the removed family when chosen', function () {
     $this->family->exclude('Motif');
 
     $keep = Family::create([
@@ -114,7 +114,7 @@ test('merging duplicates keeps the exclusion of the removed family', function ()
         'city' => 'Yverdon-les-Bains',
     ]);
 
-    app(FamilyDuplicateService::class)->merge($keep, $this->family);
+    app(FamilyDuplicateService::class)->merge($keep, $this->family, [FamilyDuplicateService::EXCLUSION_FIELD]);
 
     $keep->refresh();
     expect($keep->isExcluded())->toBeTrue();

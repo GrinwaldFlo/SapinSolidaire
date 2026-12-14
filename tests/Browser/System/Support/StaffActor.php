@@ -96,6 +96,20 @@ final class StaffActor
      */
     public function decideChildren(TestFamily $family, array $decisions, array $comments = []): self
     {
+        $this->chooseChildDecisions($family, $decisions, $comments);
+        $this->browser->clickButton('Soumettre la validation')->dontSee($family->email);
+
+        return $this;
+    }
+
+    /**
+     * Validation: open the page and choose the decisions of the family's children, without submitting them.
+     *
+     * @param  array<string, string>  $decisions  child first name => validated | correction | rejected
+     * @param  array<string, string>  $comments  child first name => comment (correction / refusal)
+     */
+    public function chooseChildDecisions(TestFamily $family, array $decisions, array $comments = []): self
+    {
         $this->open('/admin/validation', 'Validation des demandes')->browser->see($family->lastName);
 
         $children = $family->request()->children->keyBy('first_name');
@@ -108,8 +122,6 @@ final class StaffActor
                 $this->browser->fill(BrowserSession::model("childComments.{$child->id}"), $comments[$firstName]);
             }
         }
-
-        $this->browser->clickButton('Soumettre la validation')->dontSee($family->email);
 
         return $this;
     }
