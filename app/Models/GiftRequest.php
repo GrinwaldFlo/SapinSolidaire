@@ -210,6 +210,16 @@ class GiftRequest extends Model
     }
 
     /**
+     * Requests of the season in distribution with at least one printed card (printed, received or given,
+     * PRINTED_CHILD_STATUSES): the families to pick up plus those that already got their gifts.
+     */
+    public function scopeWithPrintedCards(Builder $query, Season $season): Builder
+    {
+        return $query->inDistribution($season)
+            ->whereHas('children', fn (Builder $q) => $q->whereIn('status', self::PRINTED_CHILD_STATUSES));
+    }
+
+    /**
      * Children whose gift card is printed (printed, received, given): a final rejection cancels their card
      * and frees their code, so the admin is warned before confirming it.
      *

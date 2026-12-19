@@ -136,9 +136,7 @@
                                 </span>
                             </td>
                             <td class="table-cell">
-                                <button wire:click="showFamilyDetails('{{ $child->giftRequest->family->id }}')" class="link font-medium">
-                                    {{ $child->giftRequest->family->last_name }}
-                                </button>
+                                <x-admin.family-name-button :familyId="$child->giftRequest->family->id" :name="$child->giftRequest->family->last_name" />
                             </td>
                             <td class="table-cell">
                                 <x-admin.child-status-actions :child="$child" :canChangeStatus="$canChangeStatus" />
@@ -181,9 +179,7 @@
                         </div>
                         <div class="mobile-detail-full">
                             <span class="detail-value">Famille :</span>
-                            <button wire:click="showFamilyDetails('{{ $child->giftRequest->family->id }}')" class="link font-medium">
-                                {{ $child->giftRequest->family->last_name }}
-                            </button>
+                            <x-admin.family-name-button :familyId="$child->giftRequest->family->id" :name="$child->giftRequest->family->last_name" />
                         </div>
                     </div>
                 </div>

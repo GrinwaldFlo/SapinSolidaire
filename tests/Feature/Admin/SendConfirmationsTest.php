@@ -79,19 +79,54 @@ beforeEach(function () {
     $this->given = ($this->createFamily)('Favre', [Child::STATUS_GIVEN]);
 });
 
-test('families with printed or received gifts are listed, the others are not', function () {
+test('families with a printed card are listed, the others are not; only those to pick up are counted', function () {
     Livewire::test(SendConfirmations::class)
         ->assertSet('familyCount', 3)
         ->assertSee('3 famille(s) avec cadeaux prêts')
-        ->assertSee(['Anne Martin', 'Anne Bernard', 'Anne Rossi'])
-        ->assertDontSee(['Anne Dupont', 'Anne Favre']);
+        ->assertSee(['Anne Martin', 'Anne Bernard', 'Anne Rossi', 'Anne Favre'])
+        ->assertDontSee('Anne Dupont');
 });
 
-test('printed and received children are counted, given ones are not', function () {
+test('a finally rejected family is not listed, even with a given gift', function () {
+    $this->given->update(['status' => GiftRequest::STATUS_REJECTED_FINAL]);
+
+    Livewire::test(SendConfirmations::class)->assertDontSee('Anne Favre');
+});
+
+test('printed, received and given children are counted with the pickup progress', function () {
     $families = Livewire::test(SendConfirmations::class)->viewData('families')->keyBy('family_name');
 
-    expect($families['Anne Rossi']['children_count'])->toBe(2)
-        ->and($families['Anne Bernard']['children_count'])->toBe(1);
+    expect($families['Anne Rossi'])->toMatchArray(['children_count' => 3, 'given_count' => 1, 'all_given' => false])
+        ->and($families['Anne Bernard'])->toMatchArray(['children_count' => 1, 'given_count' => 0, 'all_given' => false])
+        ->and($families['Anne Favre'])->toMatchArray(['children_count' => 1, 'given_count' => 1, 'all_given' => true]);
+});
+
+test('the pickup status and the show / hide option of the families that picked up their gifts are shown', function () {
+    Livewire::test(SendConfirmations::class)
+        ->assertViewHas('givenFamiliesCount', 1)
+        ->assertSee(['Retiré', 'Partiel 1/3', 'À retirer'])
+        ->assertSee('Afficher les familles ayant retiré leurs cadeaux (1)')
+        ->assertSeeHtml('x-show="showGiven"');
+});
+
+test('the show / hide option is not shown when no family picked up its gifts', function () {
+    $this->given->delete();
+    $this->mixed->children()->where('status', Child::STATUS_GIVEN)->delete();
+
+    Livewire::test(SendConfirmations::class)
+        ->assertViewHas('givenFamiliesCount', 0)
+        ->assertDontSee('Afficher les familles ayant retiré leurs cadeaux');
+});
+
+test('a family name opens the family details dialog', function () {
+    Livewire::test(SendConfirmations::class)
+        ->assertSeeHtml("showFamilyDetails('{$this->printed->family_id}')")
+        ->call('showFamilyDetails', $this->printed->family_id)
+        ->assertSet('showFamilyModal', true)
+        ->assertSet('selectedFamily.last_name', 'Bernard')
+        ->assertSee('bernard@example.com')
+        ->call('closeFamilyModal')
+        ->assertSet('showFamilyModal', false);
 });
 
 test('families with printed or received gifts get a pickup slot', function () {
@@ -175,9 +210,9 @@ test('the list shows the family number and is sorted by slot, families without a
         ->assertSeeHtml('N° famille')
         ->viewData('families');
 
-    expect($families->pluck('family_name')->all())->toBe(['Anne Rossi', 'Anne Martin', 'Anne Bernard'])
+    expect($families->pluck('family_name')->all())->toBe(['Anne Rossi', 'Anne Martin', 'Anne Bernard', 'Anne Favre'])
         ->and($families->pluck('family_number')->all())->toBe([
-            $this->mixed->family_number, $this->received->family_number, $this->printed->family_number,
+            $this->mixed->family_number, $this->received->family_number, $this->printed->family_number, $this->given->family_number,
         ])
         ->and($families->last()['slot_start'])->toBeNull();
 });
@@ -223,4 +258,26 @@ test('a confirmation email of another season does not block the recalculation', 
     Livewire::test(SendConfirmations::class)
         ->assertSet('confirmationsSent', false)
         ->assertSee('Recalculer les créneaux');
+});
+
+test('sending the emails asks for a confirmation, warning about a new send once emails were sent', function () {
+    Mail::fake();
+
+    Livewire::test(SendConfirmations::class)
+        ->assertSeeHtml('wire:confirm="Envoyer l\'e-mail de confirmation à 3 famille(s) ?"')
+        ->call('sendEmails')
+        ->assertSeeHtml('Des e-mails ont déjà été envoyés : toutes ces familles le recevront à nouveau.');
+});
+
+test('the page refreshes itself and picks up the gifts handed over in the meantime', function () {
+    $component = Livewire::test(SendConfirmations::class)
+        ->assertSeeHtml('wire:poll.'.SendConfirmations::REFRESH_SECONDS.'s="refreshList"')
+        ->assertSet('familyCount', 3);
+
+    // Reception hands over Bernard's gift meanwhile
+    $this->printed->children()->update(['status' => Child::STATUS_GIVEN]);
+
+    $component->call('refreshList')
+        ->assertSet('familyCount', 2)
+        ->assertViewHas('givenFamiliesCount', 2);
 });

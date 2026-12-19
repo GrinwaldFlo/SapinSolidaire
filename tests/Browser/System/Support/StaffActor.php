@@ -175,7 +175,7 @@ final class StaffActor
     {
         $this->open('/admin/confirmations', 'Envoi des confirmations')
             ->browser->see("{$expectedFamilies} famille(s) avec cadeaux prêts")
-            ->clickButton('Envoyer les e-mails')
+            ->clickAndConfirm('Envoyer les e-mails')
             ->see("{$expectedFamilies} e-mail(s) envoyé(s) avec succès");
 
         return $this;

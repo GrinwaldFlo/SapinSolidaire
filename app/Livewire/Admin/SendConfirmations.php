@@ -2,16 +2,26 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Admin\Concerns\ShowsFamilyModal;
 use App\Mail\GiftReceivedMail;
+use App\Models\Child;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\SentMailLog;
 use App\Services\FamilyMailer;
 use App\Services\SlotAssignmentService;
+use Illuminate\Support\Carbon;
 use Livewire\Component;
 
 class SendConfirmations extends Component
 {
+    use ShowsFamilyModal;
+
+    /**
+     * Auto-refresh interval of the page (reception day: follow the pickups live).
+     */
+    public const REFRESH_SECONDS = 30;
+
     public ?Season $activeSeason = null;
 
     public int $familyCount = 0;
@@ -51,6 +61,14 @@ class SendConfirmations extends Component
         $this->familiesNeeded = $summary['families_needed'];
         $this->hasEnoughSlots = $summary['has_enough'];
         $this->confirmationsSent = $this->activeSeason->hasSentConfirmationEmails();
+    }
+
+    /**
+     * Polled by the page: reload the counters, render() reloads the list.
+     */
+    public function refreshList(): void
+    {
+        $this->loadData();
     }
 
     protected function autoAssignSlots(): void
@@ -167,12 +185,16 @@ class SendConfirmations extends Component
         $families = collect();
 
         if ($this->activeSeason) {
-            $families = $this->getPickupFamiliesQuery()
+            // Families with a printed card: those still to pick up and those that already got every gift
+            $families = GiftRequest::withPrintedCards($this->activeSeason)
                 ->with(['family' => function ($q) {
                     $q->select('id', 'first_name', 'last_name', 'email');
                 }])
-                ->withCount(['children as received_children_count' => fn ($q) => $this->whereGiftToPickUp($q)])
-                ->withMax(['children as last_confirmation_email' => fn ($q) => $this->whereGiftToPickUp($q)], 'confirmation_email_sent_at')
+                ->withCount([
+                    'children as gifts_count' => fn ($q) => $q->whereIn('status', GiftRequest::PRINTED_CHILD_STATUSES),
+                    'children as given_count' => fn ($q) => $q->where('status', Child::STATUS_GIVEN),
+                ])
+                ->withMax(['children as last_confirmation_email' => fn ($q) => $q->whereIn('status', GiftRequest::PRINTED_CHILD_STATUSES)], 'confirmation_email_sent_at')
                 // Sorted by slot (families without a slot last), then by family number
                 ->orderByRaw('slot_start_datetime IS NULL')
                 ->orderBy('slot_start_datetime')
@@ -180,20 +202,24 @@ class SendConfirmations extends Component
                 ->get()
                 ->map(function (GiftRequest $request) {
                     return [
+                        'family_id' => $request->family->id,
                         'family_number' => $request->family_number,
                         'family_name' => $request->family->full_name,
                         'family_email' => $request->family->email,
-                        'children_count' => $request->received_children_count,
+                        'children_count' => $request->gifts_count,
+                        'given_count' => $request->given_count,
+                        'all_given' => $request->given_count === $request->gifts_count,
                         'slot_date' => $request->slot_start_datetime?->format('d/m/Y'),
                         'slot_start' => $request->slot_start_datetime?->format('H:i'),
                         'slot_end' => $request->slot_end_datetime?->format('H:i'),
-                        'last_email' => $request->last_confirmation_email,
+                        'last_email' => $request->last_confirmation_email ? Carbon::parse($request->last_confirmation_email) : null,
                     ];
                 });
         }
 
         return view('livewire.admin.send-confirmations', [
             'families' => $families,
+            'givenFamiliesCount' => $families->where('all_given', true)->count(),
         ]);
     }
 }

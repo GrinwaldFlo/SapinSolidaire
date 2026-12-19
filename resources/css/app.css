@@ -573,6 +573,41 @@ select:focus[data-flux-control] {
         @apply flex flex-wrap items-center justify-between gap-4;
     }
 
+    /* Compact table: smaller cell padding, more rows on screen (combine with table-full or a table) */
+    .table-compact .table-header {
+        @apply px-3 py-2;
+    }
+
+    .table-compact .table-cell,
+    .table-compact .table-cell-muted {
+        @apply px-3 py-1.5 text-sm;
+    }
+
+    /* Dimmed table row / card of a finished item (e.g. family that picked up its gifts) */
+    .row-done {
+        @apply opacity-60;
+    }
+
+    /* Compact page header: title row with buttons, short summary line under it */
+    .page-header {
+        @apply bg-white dark:bg-zinc-800 rounded-xl shadow-lg px-4 py-3 space-y-2;
+    }
+
+    /* Inline row of action buttons (no top margin, unlike button-row) */
+    .action-bar {
+        @apply flex flex-wrap items-center gap-2;
+    }
+
+    /* Stacked list of compact mobile cards */
+    .card-list {
+        @apply space-y-2;
+    }
+
+    /* Compact mobile card */
+    .card-compact {
+        @apply bg-white dark:bg-zinc-800 rounded-xl shadow px-4 py-3 space-y-1;
+    }
+
     /* Tabs of a page (buttons switching the displayed list) */
     .tab-bar {
         @apply flex flex-wrap gap-1 border-b border-gray-200 dark:border-zinc-700;
