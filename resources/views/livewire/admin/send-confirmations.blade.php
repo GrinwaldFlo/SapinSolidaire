@@ -24,9 +24,15 @@
     </div>
     @endif
 
-    <div class="page-header">
-        <div class="section-header">
-            <h1 class="section-title">Envoi des confirmations</h1>
+    {{-- Collapsed by default: the page is used to follow the list --}}
+    <div class="page-header" x-data="{ open: false }">
+        <h1 class="section-title">
+            <button type="button" class="collapsible-toggle" x-on:click="open = !open" x-bind:aria-expanded="open.toString()" aria-controls="confirmation-actions">
+                <svg class="collapsible-chevron" x-bind:class="open && 'collapsible-chevron--open'" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                <span>Envoi des confirmations</span>
+            </button>
+        </h1>
+        <div id="confirmation-actions" class="collapsible-body" x-show="open" x-cloak>
             <div class="action-bar">
                 @if($familyCount > 0)
                 <button
@@ -44,12 +50,12 @@
                 <button wire:click="recalculateSlots" wire:confirm="Êtes-vous sûr de vouloir recalculer tous les créneaux ? Les assignations existantes seront réinitialisées." class="btn-warning btn-sm">🔄 Recalculer les créneaux</button>
                 @endunless
             </div>
+            <p class="text-muted">📧 <strong>{{ $familyCount }} famille(s) avec cadeaux prêts</strong> (imprimés ou reçus) : l'e-mail de confirmation leur donne leur créneau de retrait.</p>
+            <p class="field-help">Page actualisée automatiquement toutes les {{ \App\Livewire\Admin\SendConfirmations::REFRESH_SECONDS }} secondes.</p>
+            @if($confirmationsSent)
+            <p class="field-help">Des e-mails de confirmation ont déjà été envoyés : les créneaux ne peuvent plus être recalculés. Les nouvelles familles reçoivent un créneau libre à l'ouverture de la page.</p>
+            @endif
         </div>
-        <p class="text-muted">📧 <strong>{{ $familyCount }} famille(s) avec cadeaux prêts</strong> (imprimés ou reçus) : l'e-mail de confirmation leur donne leur créneau de retrait.</p>
-        <p class="field-help">Page actualisée automatiquement toutes les {{ \App\Livewire\Admin\SendConfirmations::REFRESH_SECONDS }} secondes.</p>
-        @if($confirmationsSent)
-        <p class="field-help">Des e-mails de confirmation ont déjà été envoyés : les créneaux ne peuvent plus être recalculés. Les nouvelles familles reçoivent un créneau libre à l'ouverture de la page.</p>
-        @endif
     </div>
 
     {{-- Email preview modal --}}

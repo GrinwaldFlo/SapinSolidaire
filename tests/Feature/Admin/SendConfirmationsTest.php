@@ -281,3 +281,10 @@ test('the page refreshes itself and picks up the gifts handed over in the meanti
         ->assertSet('familyCount', 2)
         ->assertViewHas('givenFamiliesCount', 2);
 });
+
+test('the header holding the actions is collapsed by default', function () {
+    Livewire::test(SendConfirmations::class)
+        ->assertSeeHtml('x-data="{ open: false }"')
+        ->assertSeeHtml('id="confirmation-actions" class="collapsible-body" x-show="open" x-cloak')
+        ->assertSee('Envoyer les e-mails');
+});
