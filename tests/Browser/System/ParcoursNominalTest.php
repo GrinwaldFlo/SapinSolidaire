@@ -210,6 +210,7 @@ it('déroule une saison complète sans incident', function () {
         $admin->open('/admin/confirmations', 'Liste des familles')
             ->browser->see($alpha->fullName())->see($beta->fullName())->see('14:00 - 14:30')
             ->dontSee('pas assez de créneaux')
+            ->clickButton('Envoi des confirmations')
             ->clickButton("Prévisualiser l'e-mail")->see("Prévisualisation de l'e-mail")->click('✕');
         $admin->sendConfirmations(2);
 

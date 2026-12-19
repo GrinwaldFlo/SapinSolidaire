@@ -582,7 +582,7 @@ it('LIM-13 : créneaux insuffisants et recalcul', function () {
         $season->pickupSlots()->create(['start_datetime' => $start, 'end_datetime' => $start->addMinutes(30)]);
         Scenario::current()->note('Plage de retrait de 30 minutes ajoutée à la saison.');
 
-        $admin->open('/admin/confirmations', 'Envoi des confirmations')
+        $admin->openConfirmationActions()
             ->browser->clickAndConfirm('Recalculer les créneaux')
             ->see('Créneaux recalculés : 2 famille(s) assignée(s)')
             ->dontSee("Il n'y a pas assez de créneaux");

@@ -169,13 +169,25 @@ final class StaffActor
     }
 
     /**
+     * SendConfirmations: open the page and expand its header (collapsed by default) holding the action buttons.
+     */
+    public function openConfirmationActions(): self
+    {
+        $this->open('/admin/confirmations', 'Envoi des confirmations')
+            ->browser->clickButton('Envoi des confirmations')
+            ->see('famille(s) avec cadeaux prêts');
+
+        return $this;
+    }
+
+    /**
      * SendConfirmations: assign the pickup slots and send the confirmation emails.
      */
     public function sendConfirmations(int $expectedFamilies): self
     {
-        $this->open('/admin/confirmations', 'Envoi des confirmations')
-            ->browser->see("{$expectedFamilies} famille(s) avec cadeaux reçus")
-            ->clickButton('Envoyer les e-mails')
+        $this->openConfirmationActions()
+            ->browser->see("{$expectedFamilies} famille(s) avec cadeaux prêts")
+            ->clickAndConfirm('Envoyer les e-mails')
             ->see("{$expectedFamilies} e-mail(s) envoyé(s) avec succès");
 
         return $this;

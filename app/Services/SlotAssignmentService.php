@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
 class SlotAssignmentService
 {
     /**
-     * Assign pickup slots to families that don't have one yet.
+     * Assign pickup slots to families that don't have one yet, taken in random order
+     * (each sub-slot is filled up to the family limit before the next one).
      * Iterates through sub-slots lazily using integer timestamps — no
      * Carbon objects or arrays are built for the full slot grid.
      *
@@ -147,7 +148,7 @@ class SlotAssignmentService
      */
     public function getFamiliesNeedingSlots(Season $season): int
     {
-        return GiftRequest::withReceivedGifts($season)->count();
+        return GiftRequest::withGiftsToPickUp($season)->count();
     }
 
     /**
@@ -167,12 +168,14 @@ class SlotAssignmentService
     }
 
     /**
-     * Get unassigned gift requests with received children (lazy cursor).
+     * Get unassigned gift requests with gifts to pick up (printed or received children, lazy cursor),
+     * in random order: the slots are filled from the earliest, so the families get a random slot.
      */
     protected function getUnassignedRequests(Season $season): \Illuminate\Support\LazyCollection
     {
-        return GiftRequest::withReceivedGifts($season)
+        return GiftRequest::withGiftsToPickUp($season)
             ->whereNull('slot_start_datetime')
+            ->inRandomOrder()
             ->cursor();
     }
 }

@@ -112,11 +112,11 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 
 | Exigence | Description |
 |---|---|
-| EXI-CON-01 | À l'ouverture de la page, chaque famille ayant des cadeaux reçus et sans créneau en reçoit un, selon les plages, la durée et la limite de familles par créneau. |
+| EXI-CON-01 | À l'ouverture de la page, chaque famille ayant des cadeaux à retirer (« Imprimé » ou « Reçu » : un cadeau imprimé pas encore réceptionné est considéré comme reçu) et sans créneau en reçoit un, selon les plages, la durée et la limite de familles par créneau ; les familles sont prises dans un ordre aléatoire et les créneaux remplis du plus tôt au plus tard. |
 | EXI-CON-02 | Un avertissement s'affiche si les créneaux ne suffisent pas pour toutes les familles. |
-| EXI-CON-03 | Un e-mail par famille (et non par enfant) est envoyé aux familles ayant des cadeaux reçus ; la date d'envoi est enregistrée. |
-| EXI-CON-04 | L'e-mail peut être prévisualisé avant l'envoi ; la liste montre les familles, leurs enfants, leur créneau et la date du dernier e-mail. |
-| EXI-CON-05 | Les créneaux peuvent être recalculés pour toutes les familles (avec confirmation). |
+| EXI-CON-03 | Un e-mail par famille (et non par enfant) est envoyé aux familles ayant des cadeaux « Imprimé » ou « Reçu » ; la date d'envoi est enregistrée. |
+| EXI-CON-04 | L'e-mail peut être prévisualisé avant l'envoi ; la liste montre les familles (avec leur numéro de famille), leurs enfants, leur créneau et la date du dernier e-mail ; elle est triée par créneau (familles sans créneau en dernier), puis par numéro de famille. |
+| EXI-CON-05 | Les créneaux peuvent être recalculés pour toutes les familles (avec confirmation), tant qu'aucun e-mail de confirmation n'a été envoyé pour la saison ; ensuite le bouton est masqué et le recalcul refusé (les familles ne voient pas leur créneau changer). |
 
 ## Remise des cadeaux
 
