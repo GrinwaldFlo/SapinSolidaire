@@ -2,11 +2,23 @@
 
 namespace App\Services;
 
+use App\Mail\AddressCheckUnavailableAlertMail;
+use App\Models\SentMailLog;
+use App\Support\LocalTime;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class AddressValidationService
 {
+    public const ALERT_KEY = 'swiss-post:unavailable-alert';
+
+    /** The administrators are alerted at most once in this period. */
+    public const ALERT_INTERVAL_HOURS = 24;
+
+    /** Why the last call gave no usable answer (shown to the administrators, no family data), null when it did. */
+    protected ?string $failureReason = null;
+
     protected ?string $apiUser;
 
     protected ?string $apiPassword;
@@ -38,6 +50,8 @@ class AddressValidationService
         $verification = $this->buildingverification4($streetname, $houseNo, $zipcode, $townname);
         Log::debug('Swiss Post buildingverification4 result', ['verification' => $verification]);
         if (empty($verification)) {
+            $this->alertAdministrators();
+
             return ['Valide' => true, 'Message' => '', 'FormatedAddress' => []];
         }
 
@@ -116,9 +130,15 @@ class AddressValidationService
      */
     public function buildingverification4(string $streetname, string $houseNo, string $zipcode, string $townname): array
     {
+        $this->failureReason = null;
+
+        // The service is optional: without credentials, addresses are not checked
+        if (blank($this->apiUser) || blank($this->apiPassword)) {
+            return [];
+        }
+
         try {
             $response = Http::withBasicAuth($this->apiUser, $this->apiPassword)
-                ->withoutVerifying()
                 ->timeout(10)
                 ->get($this->apiUrl.'buildingverification4', [
                     'streetname' => $streetname,
@@ -128,6 +148,7 @@ class AddressValidationService
                 ]);
 
             if ($response->failed()) {
+                $this->failureReason = $this->httpFailureReason($response->status());
                 Log::warning('Swiss Post buildingverification4 API error', [
                     'status' => $response->status(),
                     'body' => $response->body(),
@@ -142,8 +163,14 @@ class AddressValidationService
 
             $data = $response->json() ?? [];
 
-            return $data['QueryBuildingVerification4Result']['BuildingVerificationData'] ?? [];
+            $verification = $data['QueryBuildingVerification4Result']['BuildingVerificationData'] ?? [];
+            if (empty($verification)) {
+                $this->failureReason ??= 'réponse inattendue du service';
+            }
+
+            return $verification;
         } catch (\Exception $e) {
+            $this->failureReason = $this->connectionFailureReason($e);
             Log::warning('Swiss Post buildingverification4 API exception', [
                 'message' => $e->getMessage(),
                 'query' => [
@@ -156,5 +183,49 @@ class AddressValidationService
 
             return [];
         }
+    }
+
+    /**
+     * Tell the administrators that addresses are accepted unchecked. Never blocks the family.
+     */
+    protected function alertAdministrators(): void
+    {
+        if ($this->failureReason === null) {
+            return;
+        }
+
+        try {
+            // Cache::add is atomic: one alert per period, whatever the number of families
+            if (! Cache::add(self::ALERT_KEY, true, now()->addHours(self::ALERT_INTERVAL_HOURS))) {
+                return;
+            }
+
+            $reason = $this->failureReason;
+            $failedAt = LocalTime::format(now());
+
+            app(AdministratorMailer::class)->queueAlert(
+                fn () => new AddressCheckUnavailableAlertMail($reason, $failedAt, self::ALERT_INTERVAL_HOURS),
+                SentMailLog::PURPOSE_ADDRESS_CHECK_ALERT,
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    protected function httpFailureReason(int $status): string
+    {
+        return in_array($status, [401, 403], true)
+            ? "identifiants de la Poste refusés (HTTP {$status})"
+            : "erreur du service de la Poste (HTTP {$status})";
+    }
+
+    /**
+     * The exception message is never shown: it contains the requested address.
+     */
+    protected function connectionFailureReason(\Exception $e): string
+    {
+        return preg_match('/cURL error (35|51|58|60|77)\b/', $e->getMessage()) === 1
+            ? 'connexion sécurisée refusée (certificat)'
+            : 'service injoignable';
     }
 }

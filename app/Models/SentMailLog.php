@@ -30,6 +30,8 @@ class SentMailLog extends Model
 
     public const PURPOSE_ACCESS_LINK_FLOOD_ALERT = 'Alerte : demandes de liens bloquées';
 
+    public const PURPOSE_ADDRESS_CHECK_ALERT = 'Alerte : adresses non vérifiées par la Poste';
+
     /**
      * @var array<int, string>
      */

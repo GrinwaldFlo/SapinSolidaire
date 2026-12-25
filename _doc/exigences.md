@@ -62,7 +62,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-FOR-01 | L'adresse e-mail est affichée mais non modifiable ; les données d'une famille connue sont préremplies et une demande existante s'ouvre en modification. |
 | EXI-FOR-02 | Prénom, nom, rue, numéro, code postal, ville et téléphone de la famille sont obligatoires. |
 | EXI-FOR-03 | Le téléphone doit être un numéro suisse valide ; il est enregistré au format E.164. |
-| EXI-FOR-04 | L'adresse est vérifiée avec l'API de la Poste suisse ; une adresse inconnue est refusée avec un message. |
+| EXI-FOR-04 | L'adresse est vérifiée avec l'API de la Poste suisse ; une adresse inconnue est refusée avec un message. Si la Poste ne répond pas, l'adresse est acceptée sans message pour la famille et les administrateurs sont alertés par e-mail (au maximum une fois par 24 heures). |
 | EXI-FOR-05 | Si le paramètre est activé, un justificatif de domicile (image ou PDF, 10 Mo au plus) est obligatoire. |
 | EXI-FOR-06 | Pour chaque enfant : prénom, genre, année de naissance et cadeau (suggestion ou texte libre) sont obligatoires ; l'enfant ne dépasse pas l'âge maximum ; deux enfants identiques (prénom, année, genre) sont refusés. |
 | EXI-FOR-07 | La taille et la pointure ne sont demandées que pour certains cadeaux (mots-clés configurables) : pointure pour les chaussures, taille pour les cadeaux qui en ont besoin ; elles sont alors obligatoires. |

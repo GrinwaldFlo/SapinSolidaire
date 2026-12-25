@@ -397,6 +397,18 @@ family forms are closed, even if a season is active. Scheduled commands and queu
 Set it back to `false` to create the next season. Files served directly by the web server
 (`server-diag.php`) are not affected.
 
+### Check The Swiss Post Address Service
+
+When Swiss Post cannot be reached, or the server does not trust its certificate, addresses are accepted **without being
+checked**. The admins get an alert email (at most one every 24 hours) and the details are in
+`storage/logs/laravel.log`. After an installation or an update, check that it answers:
+```bash
+sudo -u www-data php artisan tinker --execute="dump(app(App\\Services\\AddressValidationService::class)->buildingverification4('Place Pestalozzi', '1', '1400', 'Yverdon-les-Bains'));"
+```
+
+The address details must be shown. If the result is empty and the log says `cURL error 60`, update the certificates:
+`sudo apt install --reinstall ca-certificates`.
+
 ### Lost Passkey Or Phone
 
 Admins and organizers must log in with a passkey or a 2FA code. A person who lost the device (and the recovery codes)

@@ -234,7 +234,9 @@ Validation (gift validation):
 
 - SeasonService: current season status + overlap checks + getRegistrationClosedMessage() (closed when admin block setting is on or modification_deadline passed; new families blocked, registered families see their request read-only; once modification_deadline has passed, Home also hides the access link form and sendLink refuses requests, even if the admin block is on too). When the season max_gifts is reached, only families without a request this season are blocked; registered families keep editing but cannot add children (getGiftLimitReachedMessage(), GiftRequestForm::$giftLimitMessage). Submissions are accepted even if they go over the limit, as long as it was not already reached.
 - SlotAssignmentService: lazy, capacity-aware assignment (families in random order) and recalculation of pickup slot windows.
-- AddressValidationService: Swiss Post API validation.
+- AddressValidationService: Swiss Post API validation. TLS certificate verified (never withoutVerifying()). No answer (network, certificate, credentials): the address is accepted unchecked, with a warning in the Laravel log, nothing shown to the family, and AddressCheckUnavailableAlertMail queued to the admins at most once per ALERT_INTERVAL_HOURS (24; cause only, never the address nor the exception message, which contains it). Without credentials in .env the check is skipped, no alert.
+- App\Support\LocalTime::format(): date in the local timezone (config app.local_timezone; the app runs in UTC), for emails and texts. A formatted value passed to a mail view with `with` must not have the name of a public property of the mailable (the property wins).
+- AdministratorMailer: queueAlert() queues an automatic alert to every admin and logs it in SentMailLog (view layout x-email.alert-layout).
 - PhoneValidationService: CH parsing/validation/formatting.
 - FamilyMailer: queueForRequest() / queueForEmail() queue a family email and record it in SentMailLog + AdminActionLog.
 - AccessLinkReminderService: emails that requested an access link this season without registering (Reminders page), and their reminder.
@@ -301,6 +303,7 @@ Mails are queued, not sent synchronously:
 - FinalRejectionMail
 - GiftReceivedMail
 - AccessLinkFloodAlertMail (admins)
+- AddressCheckUnavailableAlertMail (admins)
 - UserInvitationMail (staff, encrypted in the queue)
 
 Queue worker is required in dev/prod for expected behavior.

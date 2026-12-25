@@ -10,6 +10,7 @@ use Livewire\Livewire;
 
 function fakeSwissPostVerification(array $data): void
 {
+    config(['services.swisspost.api_user' => 'user', 'services.swisspost.api_psw' => 'secret']);
     Http::fake([
         'webservices.post.ch*' => Http::response([
             'QueryBuildingVerification4Result' => [
@@ -54,4 +55,18 @@ test('address validation keeps the house number addition returned by Swiss Post'
         ->assertSet('houseNo', '24A')
         ->assertSet('streetName', 'Rue Edouard Verdan')
         ->assertSet('fieldErrors', fn (array $errors): bool => ! isset($errors['address']));
+});
+
+test('the certificate of Swiss Post is verified', function () {
+    config(['services.swisspost.api_user' => 'user', 'services.swisspost.api_psw' => 'secret']);
+    $verify = null;
+    Http::fake(function ($request, array $options) use (&$verify) {
+        $verify = $options['verify'] ?? true;
+
+        return Http::response([]);
+    });
+
+    app(AddressValidationService::class)->buildingverification4('Place Pestalozzi', '1', '1400', 'Yverdon-les-Bains');
+
+    expect($verify)->toBeTrue();
 });

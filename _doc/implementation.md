@@ -88,7 +88,7 @@ L'application disposera d'une interface de configuration accessible par les admi
 11. Une fois tous les champs complétés, la famille peut soumettre sa demande
 12. Le système effectue une validation complète :
 - Vérification que le numéro de téléphone est valide en utilisant la bibliothèque `libphonenumber` (giggsey/libphonenumber-for-php). Le numéro est stocké au format E.164
-- Validation de l'adresse via l'API Swiss Post Address Database. Si l'API n'est pas disponible, l'adresse est acceptée sans un avertissement. Si la validation échoue, un message invite la famille à corriger son adresse
+- Validation de l'adresse via l'API Swiss Post Address Database. Si l'API n'est pas disponible, l'adresse est acceptée sans avertissement pour la famille et les administrateurs reçoivent un e-mail d'alerte (au maximum un par 24 heures). Si la validation échoue, un message invite la famille à corriger son adresse
 - Vérification que tous les champs obligatoires sont remplis
 13. Les données de la famille sont sauvegardées en base de données
 14. Les données de chaque enfant sont sauvegardées avec :

@@ -4,10 +4,8 @@ namespace App\Services;
 
 use App\Mail\AccessLinkFloodAlertMail;
 use App\Models\SentMailLog;
-use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 
 /**
@@ -82,18 +80,10 @@ class AccessLinkRequestGuard
 
     protected function alertAdministrators(int $total, \DateTimeInterface $blockedUntil): void
     {
-        $emails = User::admins()->pluck('email');
-
-        foreach ($emails as $email) {
-            $mail = new AccessLinkFloodAlertMail($total, $this->limit('flood_decay_minutes'), $blockedUntil);
-            Mail::to($email)->queue($mail);
-            SentMailLog::logQueuedMail(
-                recipientEmail: $email,
-                purpose: SentMailLog::PURPOSE_ACCESS_LINK_FLOOD_ALERT,
-                mailable: $mail,
-                senderLabel: 'Système'
-            );
-        }
+        app(AdministratorMailer::class)->queueAlert(
+            fn () => new AccessLinkFloodAlertMail($total, $this->limit('flood_decay_minutes'), $blockedUntil),
+            SentMailLog::PURPOSE_ACCESS_LINK_FLOOD_ALERT,
+        );
     }
 
     protected function floodBlockedMessage(): string
