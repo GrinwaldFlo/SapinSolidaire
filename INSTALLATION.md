@@ -337,20 +337,11 @@ php artisan config:clear
 php artisan route:clear
 php artisan view:clear
 
-# Create first admin user
-php artisan tinker
-# In Tinker console:
-# use App\Models\User;
-# use App\Models\Role;
-# $user = User::firstOrCreate(
-#     ['email' => 'admin@example.com'],
-#     ['name' => 'Admin', 'password' => 'change-this-password-now']
-# );
-# $user->syncRoles([Role::ADMIN]);
-# exit
+# Create the first admin user (asks for name, email and password)
+php artisan users:create-admin
 ```
 
-Access the application at `https://your-domain.com/admin` and change the admin password.
+Log in at `https://your-domain.com/login`, then invite the other users from the Users page: there is no public registration.
 
 ---
 

@@ -31,6 +31,8 @@ class AdminActionLog extends Model
 
     public const ACTION_PROOFS_PURGED = 'proofs_purged';
 
+    public const ACTION_USER_INVITATION = 'user_invitation';
+
     /**
      * Human readable labels of the action types.
      *
@@ -49,6 +51,7 @@ class AdminActionLog extends Model
             self::ACTION_CHILD_STATUS_REVERTED => 'Retour arrière statut enfant',
             self::ACTION_FINAL_REJECTION_RELEASED => 'Numéros libérés (refus définitif)',
             self::ACTION_PROOFS_PURGED => 'Suppression des justificatifs',
+            self::ACTION_USER_INVITATION => 'Invitation utilisateur',
         ];
     }
 

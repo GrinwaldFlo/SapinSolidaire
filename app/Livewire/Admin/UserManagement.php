@@ -26,6 +26,7 @@ class UserManagement extends Component
     public function editRoles(string $userId): void
     {
         $user = User::findOrFail($userId);
+        $this->resetErrorBag();
         $this->editingUserId = $userId;
         $this->selectedRoles = $user->roles->pluck('name')->toArray();
     }
@@ -37,7 +38,15 @@ class UserManagement extends Component
         }
 
         $user = User::findOrFail($this->editingUserId);
-        $user->syncRoles($this->selectedRoles);
+        $save = fn () => $user->syncRoles($this->selectedRoles);
+
+        if (in_array(Role::ADMIN, $this->selectedRoles, true)) {
+            $save();
+        } elseif (! $user->withoutLosingLastAdmin($save)) {
+            $this->addError('selectedRoles', "C'est le dernier administrateur : donnez d'abord ce rôle à quelqu'un d'autre.");
+
+            return;
+        }
 
         $this->editingUserId = null;
         $this->selectedRoles = [];
@@ -47,6 +56,7 @@ class UserManagement extends Component
 
     public function cancelEdit(): void
     {
+        $this->resetErrorBag();
         $this->editingUserId = null;
         $this->selectedRoles = [];
     }

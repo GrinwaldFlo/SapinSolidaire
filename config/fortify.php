@@ -144,7 +144,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // No Features::registration(): accounts are created from an invitation (UserInvitationService)
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcceptInvitationController;
 use App\Livewire\Admin\AdminActionLogs;
 use App\Livewire\Admin\ChildrenMonitoring;
 use App\Livewire\Admin\CssShowcase;
@@ -34,6 +35,12 @@ use Illuminate\Support\Facades\Storage;
 // Family routes (public)
 Route::get('/', Home::class)->name('home');
 Route::get('/cadeau/{token}', GiftRequestForm::class)->name('gift.form');
+
+// Staff invitation link (public registration does not exist)
+Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+    Route::get('/invitation/{token}', [AcceptInvitationController::class, 'show'])->name('invitation.show');
+    Route::post('/invitation/{token}', [AcceptInvitationController::class, 'store'])->name('invitation.store');
+});
 
 // Admin routes
 Route::prefix('admin')->middleware(['auth'])->group(function () {

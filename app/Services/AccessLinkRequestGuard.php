@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Mail\AccessLinkFloodAlertMail;
-use App\Models\Role;
 use App\Models\SentMailLog;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -83,7 +82,7 @@ class AccessLinkRequestGuard
 
     protected function alertAdministrators(int $total, \DateTimeInterface $blockedUntil): void
     {
-        $emails = User::whereHas('roles', fn ($query) => $query->where('name', Role::ADMIN))->pluck('email');
+        $emails = User::admins()->pluck('email');
 
         foreach ($emails as $email) {
             $mail = new AccessLinkFloodAlertMail($total, $this->limit('flood_decay_minutes'), $blockedUntil);

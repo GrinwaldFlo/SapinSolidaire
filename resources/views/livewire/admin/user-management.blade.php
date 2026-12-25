@@ -32,6 +32,7 @@
                                         </label>
                                     @endforeach
                                 </div>
+                                @error('selectedRoles') <p class="field-error">{{ $message }}</p> @enderror
                             @else
                                 <div class="flex flex-wrap gap-1">
                                     @forelse($user->roles as $role)
@@ -61,6 +62,8 @@
     <div class="mt-4">
         {{ $users->links() }}
     </div>
+
+    <livewire:admin.user-invitations />
 
     <h2 class="section-title">Accès aux pages par rôle</h2>
 

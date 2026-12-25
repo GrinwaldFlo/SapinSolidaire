@@ -3,12 +3,15 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Closure;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
@@ -95,6 +98,36 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->hasRole(Role::ADMIN);
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     */
+    public function scopeAdmins(Builder $query): void
+    {
+        $query->whereHas('roles', fn ($roles) => $roles->where('name', Role::ADMIN));
+    }
+
+    /**
+     * Run a change that takes the admin role away from this user (role removed, account deleted), unless
+     * no other admin would remain: nobody could then invite users or give the role back.
+     *
+     * @return bool False when refused, the change is then not run
+     */
+    public function withoutLosingLastAdmin(Closure $change): bool
+    {
+        return DB::transaction(function () use ($change): bool {
+            // Role row locked: two admins cannot remove each other at the same time
+            Role::where('name', Role::ADMIN)->lockForUpdate()->first();
+
+            if ($this->isAdmin() && ! self::admins()->whereKeyNot($this->getKey())->exists()) {
+                return false;
+            }
+
+            $change();
+
+            return true;
+        });
     }
 
     /**

@@ -160,7 +160,8 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-ROL-05 | La validation des familles est ouverte au validateur de familles (`validateFamily`), au validateur et à l'administrateur ; la validation des cadeaux au validateur et à l'administrateur. |
 | EXI-ROL-06 | L'organisateur, poste à responsabilité, a accès à la gestion des familles (en plus des cartes, du suivi et des confirmations), mais pas aux pages réservées à l'administrateur. |
 | EXI-ROL-07 | Les outils de développement (Dev Tools, CSS Showcase) n'existent pas en production (APP_ENV=production) : page introuvable et actions refusées, même pour l'administrateur. |
-| EXI-ROL-03 | Le premier compte créé devient administrateur ; les suivants sont visiteurs. |
+| EXI-ROL-03 | Il n'y a pas d'inscription publique : un compte est créé depuis l'invitation d'un administrateur, qui choisit l'adresse e-mail et les rôles. Le lien est valable 7 jours et une seule fois ; il peut être renvoyé (l'ancien lien ne fonctionne plus) ou révoqué. |
+| EXI-ROL-08 | Le premier administrateur est créé par une commande sur le serveur. Le dernier administrateur ne peut ni perdre son rôle, ni supprimer son compte. |
 
 ## Paramètres
 

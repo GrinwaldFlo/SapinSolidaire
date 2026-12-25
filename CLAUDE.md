@@ -98,8 +98,9 @@ Access patterns:
 
 Fortify behavior:
 
-- First registered user becomes admin.
-- Next users default to visitor.
+- No public registration. Accounts are created from an admin invitation (UserInvitationService, UserManagement page, /invitation/{token}): email and roles come from the invitation, token stored hashed, single use, UserInvitation::VALIDITY_DAYS (7) days, resend replaces the link, revoke deletes it.
+- First admin: php artisan users:create-admin (refused once an admin exists).
+- The last admin cannot lose the admin role nor delete the account: wrap any such change in User::withoutLosingLastAdmin().
 - Login and two-factor are rate limited.
 
 ## Route Map
@@ -108,6 +109,7 @@ Public:
 
 - / -> Family Home (request link form)
 - /cadeau/{token} -> GiftRequestForm
+- /invitation/{token} -> AcceptInvitationController (staff account creation, guests only)
 
 Admin modules under /admin:
 
@@ -279,7 +281,7 @@ Admin components:
 - SeasonManagement: season CRUD + pickup window CRUD + overlap prevention.
 - SettingsManagement: application settings + city validation + code regeneration on prefix/padding changes.
 - TextsManagement: one tab per CustomText group (?tab=, short 'tab' label of the group), all tabs saved together (on a validation error the first tab in error is opened); customizable texts (home intro, registration block reason, season messages, form messages, email subjects/paragraphs, single footer shared by all emails) backed by CustomText.
-- UserManagement: role editing + page access matrix per role (App\Services\RoleAccessMap, read from the routes' role / any.role middleware; add new admin pages to RoleAccessMap::PAGES).
+- UserManagement: invitations (nested UserInvitations component) + role editing + page access matrix per role (App\Services\RoleAccessMap, read from the routes' role / any.role middleware; add new admin pages to RoleAccessMap::PAGES).
 - FamilyManagement: searchable and sortable household view.
 - RegistrationFunnelStats: anonymous statistics of the step where families stop registering, per season.
 - FamilyDuplicates: duplicate scan + merge UI + persistent "Ignorer" (FamilyDuplicateDismissal).
@@ -297,6 +299,7 @@ Mails are queued, not sent synchronously:
 - FinalRejectionMail
 - GiftReceivedMail
 - AccessLinkFloodAlertMail (admins)
+- UserInvitationMail (staff, encrypted in the queue)
 
 Queue worker is required in dev/prod for expected behavior.
 

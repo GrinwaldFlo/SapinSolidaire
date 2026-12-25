@@ -23,7 +23,7 @@
 3. Run `php artisan key:generate`
 4. Run `php artisan migrate --seed`
 5. Run `composer run dev` (starts Laravel server, queue worker, and asset bundler)
-5. Register the first user at http://localhost:8000/admin to become Admin
+5. Create the first admin with `php artisan users:create-admin`, then log in at http://localhost:8000/login
 
 
 ## Alternative (if you want to run services separately)

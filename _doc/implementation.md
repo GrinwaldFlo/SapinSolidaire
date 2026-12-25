@@ -146,10 +146,10 @@ Une page dédiée "Gestion des cadeaux" permet de gérer:
 
 ### Inscription du personnel
 
-- Les membres du personnel se rendent sur `/admin` pour s'inscrire
-- Les nouveaux utilisateurs reçoivent le rôle **Visiteur** par défaut (aucune permission)
-- Un **Admin** doit modifier manuellement le rôle des nouveaux utilisateurs
-- **Exception** : Le tout premier compte créé devient automatiquement **Admin**
+- Il n'y a pas d'inscription publique : un **Admin** invite chaque personne depuis la page Utilisateurs, avec son adresse e-mail et ses rôles
+- La personne reçoit un lien valable 7 jours et une seule fois, où elle choisit son nom et son mot de passe
+- Le premier **Admin** est créé sur le serveur avec `php artisan users:create-admin`
+- Le dernier **Admin** ne peut ni perdre son rôle, ni supprimer son compte
 
 ### Gestion des saisons
 

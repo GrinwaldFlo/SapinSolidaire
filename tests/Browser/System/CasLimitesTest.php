@@ -877,3 +877,46 @@ it('LIM-18 : site verrouillé entre deux saisons', function () {
 
     $scenario->finish();
 });
+
+it("LIM-19 : invitation d'un membre de l'équipe", function () {
+    $scenario = Scenario::start('LIM-19', "Invitation d'un membre de l'équipe",
+        "Aucune inscription publique : l'administrateur invite une personne avec le rôle d'accueil, elle crée son compte depuis l'e-mail "
+        .'et accède aux seules pages de son rôle. Le lien ne fonctionne plus ensuite.', EDGE_CASES_GROUP);
+    $email = 'lim19-accueil@'.config('system_tests.email_domain');
+
+    $scenario->step("La page d'inscription n'existe pas", ['EXI-ROL-03'], function () {
+        BrowserSession::open('/register')->see('404');
+    });
+
+    $scenario->step("L'administrateur invite la personne avec le rôle d'accueil", ['EXI-ROL-03'], function () use ($email) {
+        TestSeason::createActive('LIM-19');
+        StaffActor::admin()->open('/admin/utilisateurs', 'Inviter un utilisateur')
+            ->browser->fill('#invitation-email', $email)
+            ->check('.checkbox-option input[value="'.Role::RECEPTION.'"]')
+            ->clickButton("Envoyer l'invitation")
+            ->see("Invitation envoyée à {$email}");
+    });
+
+    $path = $scenario->step("La personne reçoit l'e-mail et crée son compte", ['EXI-ROL-03'], function () use ($email) {
+        $url = collect(Mailbox::latestFor($email, 'Invitation')->links)->first(fn (string $link): bool => str_contains($link, '/invitation/'));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        $browser = BrowserSession::open($path);
+        $browser->see('Créer votre compte')
+            ->fill('[name="name"]', 'Test lim19')
+            ->fill('[name="password"]', 'Mot-de-passe-lim19')
+            ->fill('[name="password_confirmation"]', 'Mot-de-passe-lim19')
+            ->click('@accept-invitation-button')
+            ->see('Bienvenue sur');
+        $browser->go('/admin/reception')->see('Réception des cadeaux');
+        $browser->go('/admin/utilisateurs')->see('403');
+
+        return $path;
+    });
+
+    $scenario->step('Le lien déjà utilisé est refusé', ['EXI-ROL-03'], function () use ($path) {
+        BrowserSession::open($path)->see('Invitation non valable');
+    });
+
+    $scenario->finish();
+});

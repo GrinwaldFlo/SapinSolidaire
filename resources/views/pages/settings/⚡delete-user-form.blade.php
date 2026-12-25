@@ -19,7 +19,13 @@ new class extends Component {
             'password' => $this->currentPasswordRules(),
         ]);
 
-        tap(Auth::user(), $logout(...))->delete();
+        $user = Auth::user();
+
+        if (! $user->withoutLosingLastAdmin(fn () => tap($user, $logout(...))->delete())) {
+            $this->addError('password', "Vous êtes le dernier administrateur : donnez d'abord ce rôle à quelqu'un d'autre.");
+
+            return;
+        }
 
         $this->redirect('/', navigate: true);
     }
