@@ -34,6 +34,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-SAI-07 | L'administrateur peut bloquer les inscriptions avec un motif : les familles voient le motif et le formulaire passe en lecture seule. |
 | EXI-SAI-09 | Entre deux saisons, le site peut être verrouillé (`SITE_LOCKED=true` dans `.env`) : seule la page d'accueil reste disponible, avec son message habituel ; l'administration, la connexion et les formulaires des familles sont inaccessibles. Le verrou l'emporte même si une saison est active. |
 | EXI-SAI-10 | Un lien d'accès ne peut être demandé que pendant une saison active, même par une requête envoyée sans passer par le formulaire. |
+| EXI-SAI-11 | Les justificatifs de domicile sont supprimés automatiquement à partir du 7e jour après la fin de leur saison, même si le site est verrouillé ; les demandes et les PDF générés sont conservés. |
 | EXI-SAI-08 | Quand le nombre maximum de cadeaux de la saison est atteint, une nouvelle famille ne peut plus s'inscrire ; une famille inscrite peut modifier sa demande sans ajouter d'enfant. Les enfants refusés ne comptent pas. |
 
 ## Lien d'accès

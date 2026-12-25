@@ -11,6 +11,7 @@ use App\Models\Setting;
 use App\Services\AddressValidationService;
 use App\Services\GiftKeywordMatcher;
 use App\Services\PhoneValidationService;
+use App\Services\ProofOfHabitationPurger;
 use App\Services\RegistrationFunnel;
 use App\Services\SeasonService;
 use Illuminate\Support\Facades\DB;
@@ -548,7 +549,7 @@ trait HandlesGiftRequestShared
         $oldProofPath = null;
         if ($this->proofOfHabitation) {
             $oldProofPath = $proofPath;
-            $proofPath = $this->proofOfHabitation->store('proof-of-habitation', 'local');
+            $proofPath = $this->proofOfHabitation->store(ProofOfHabitationPurger::DIRECTORY, 'local');
         }
 
         $submissionAction = FamilySubmissionLog::ACTION_CREATED;

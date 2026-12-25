@@ -29,6 +29,8 @@ class AdminActionLog extends Model
 
     public const ACTION_FINAL_REJECTION_RELEASED = 'final_rejection_released';
 
+    public const ACTION_PROOFS_PURGED = 'proofs_purged';
+
     /**
      * Human readable labels of the action types.
      *
@@ -46,6 +48,7 @@ class AdminActionLog extends Model
             self::ACTION_CHILD_STATUS_RESET => 'Réinitialisation statut enfant',
             self::ACTION_CHILD_STATUS_REVERTED => 'Retour arrière statut enfant',
             self::ACTION_FINAL_REJECTION_RELEASED => 'Numéros libérés (refus définitif)',
+            self::ACTION_PROOFS_PURGED => 'Suppression des justificatifs',
         ];
     }
 

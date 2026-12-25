@@ -406,6 +406,16 @@ family forms are closed, even if a season is active. Scheduled commands and queu
 Set it back to `false` to create the next season. Files served directly by the web server
 (`server-diag.php`) are not affected.
 
+### Deletion Of The Proofs Of Habitation
+
+The scheduler (Step 10) deletes the proofs of habitation every night at 03:30, from the 7th day after the last day
+of their season. This is permanent and includes every past season. To list what would be deleted, without deleting:
+```bash
+sudo -u www-data php artisan proofs:purge --dry-run
+```
+
+Copies in backups are not deleted: limit how long the backups are kept.
+
 ### Backup Database
 
 ```bash
