@@ -137,7 +137,7 @@ Admin modules under /admin:
 
 Special admin file routes:
 
-- proof_of_habitation response (local disk)
+- proof_of_habitation response (local disk): active season only, 404 otherwise whatever the role
 - generated PDF download (local disk)
 
 ## Domain Models And State Machines

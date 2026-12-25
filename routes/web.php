@@ -30,6 +30,7 @@ use App\Livewire\Family\Home;
 use App\Models\GeneratedPdf;
 use App\Models\GiftRequest;
 use App\Models\Role;
+use App\Models\Season;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -102,8 +103,10 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         ->middleware('any.role:'.Role::ORGANIZER.','.Role::ADMIN)
         ->name('admin.registration-funnel');
 
-    // Proof of habitation image - Family validator, Validator or Admin
+    // Proof of habitation image, active season only - Family validator, Validator or Admin
     Route::get('/justificatif/{giftRequest}', function (GiftRequest $giftRequest) {
+        abort_unless($giftRequest->season_id === Season::getActive()?->id, 404);
+
         if (! $giftRequest->proof_of_habitation_path || ! Storage::disk('local')->exists($giftRequest->proof_of_habitation_path)) {
             abort(404);
         }
