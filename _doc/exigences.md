@@ -32,6 +32,8 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-SAI-05 | La page d'accueil affiche l'agenda de la saison : ouverture, clôture des inscriptions et plages de retrait des cadeaux. |
 | EXI-SAI-06 | Après la date limite de modification, aucun lien ne peut être demandé et une famille inscrite consulte sa demande sans pouvoir la modifier. |
 | EXI-SAI-07 | L'administrateur peut bloquer les inscriptions avec un motif : les familles voient le motif et le formulaire passe en lecture seule. |
+| EXI-SAI-09 | Entre deux saisons, le site peut être verrouillé (`SITE_LOCKED=true` dans `.env`) : seule la page d'accueil reste disponible, avec son message habituel ; l'administration, la connexion et les formulaires des familles sont inaccessibles. Le verrou l'emporte même si une saison est active. |
+| EXI-SAI-10 | Un lien d'accès ne peut être demandé que pendant une saison active, même par une requête envoyée sans passer par le formulaire. |
 | EXI-SAI-08 | Quand le nombre maximum de cadeaux de la saison est atteint, une nouvelle famille ne peut plus s'inscrire ; une famille inscrite peut modifier sa demande sans ajouter d'enfant. Les enfants refusés ne comptent pas. |
 
 ## Lien d'accès
@@ -156,6 +158,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-ROL-04 | La réception et la remise des cadeaux sont réservées à l'accueil (`reception`) et à l'administrateur. |
 | EXI-ROL-05 | La validation des familles est ouverte au validateur de familles (`validateFamily`), au validateur et à l'administrateur ; la validation des cadeaux au validateur et à l'administrateur. |
 | EXI-ROL-06 | L'organisateur, poste à responsabilité, a accès à la gestion des familles (en plus des cartes, du suivi et des confirmations), mais pas aux pages réservées à l'administrateur. |
+| EXI-ROL-07 | Les outils de développement (Dev Tools, CSS Showcase) n'existent pas en production (APP_ENV=production) : page introuvable et actions refusées, même pour l'administrateur. |
 | EXI-ROL-03 | Le premier compte créé devient administrateur ; les suivants sont visiteurs. |
 
 ## Paramètres

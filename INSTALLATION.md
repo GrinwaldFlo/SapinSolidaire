@@ -394,6 +394,18 @@ php artisan tinker
 # Check counts: GiftRequest::count(), Family::count(), etc.
 ```
 
+### Lock The Site Between Two Seasons
+
+In `.env`:
+```env
+SITE_LOCKED=true
+```
+
+Then run `php artisan config:clear`. Only the home page stays available: the administration, the login and the
+family forms are closed, even if a season is active. Scheduled commands and queued emails keep running.
+Set it back to `false` to create the next season. Files served directly by the web server
+(`server-diag.php`) are not affected.
+
 ### Backup Database
 
 ```bash

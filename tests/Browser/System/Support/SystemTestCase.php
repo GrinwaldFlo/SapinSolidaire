@@ -31,7 +31,9 @@ abstract class SystemTestCase extends TestCase
         SystemTestGuard::ensurePrepared();
         SystemTestGuard::ensureSafeMailing();
         $this->registerUploadRoute();
-        $this->app->make(HttpKernel::class)->prependMiddleware(IsolateSessionPerRequest::class);
+        $this->app->make(HttpKernel::class)
+            ->prependMiddleware(IsolateSessionPerRequest::class)
+            ->prependMiddleware(KeepSlowResponseConnection::class);
 
         // Every family of the run requests its link from 127.0.0.1: the per-IP and flood limits
         // would block the next ones (the per-email limit stays active, see LIM-04)

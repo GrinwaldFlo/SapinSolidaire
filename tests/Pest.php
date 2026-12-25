@@ -1,6 +1,8 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\Browser\System\Support\SystemTestCase;
 use Tests\TestCase;
 
@@ -52,7 +54,18 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Livewire::test() skips persistent middleware, so the tests of the middleware post real
+ * requests to the Livewire update endpoint with the snapshot rendered by the page.
+ */
+function callLivewireAction(object $test, string $html, string $method): TestResponse
 {
-    // ..
+    $snapshot = html_entity_decode((string) Str::of($html)->betweenFirst('wire:snapshot="', '"'), ENT_QUOTES);
+
+    return $test->withHeaders(['X-Livewire' => '1'])
+        ->postJson(app('livewire')->getUpdateUri(), [
+            'components' => [
+                ['snapshot' => $snapshot, 'updates' => [], 'calls' => [['method' => $method, 'params' => [], 'path' => '']]],
+            ],
+        ]);
 }

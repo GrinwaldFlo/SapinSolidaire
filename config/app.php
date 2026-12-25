@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Site Lock
+    |--------------------------------------------------------------------------
+    |
+    | Lock between two seasons: only the home page is available, everything
+    | else (administration, login, family forms) is closed. It always wins,
+    | even when a season is active. See EnsureSiteUnlocked.
+    |
+    */
+
+    'site_locked' => filter_var(env('SITE_LOCKED', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
     | Trusted Proxies
     |--------------------------------------------------------------------------
     |

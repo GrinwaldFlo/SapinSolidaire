@@ -126,8 +126,11 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::get('/journal-mails', SentMailsLog::class)->name('admin.mail-logs');
         Route::get('/journal-actions-admin', AdminActionLogs::class)->name('admin.admin-action-logs');
         Route::get('/journal-demandes-familles', FamilySubmissionLogs::class)->name('admin.family-submission-logs');
-        Route::get('/dev-tools', DevTools::class)->name('admin.dev-tools');
-        Route::get('/css-showcase', CssShowcase::class)->name('admin.css-showcase');
+
+        Route::middleware('not.production')->group(function () {
+            Route::get('/dev-tools', DevTools::class)->name('admin.dev-tools');
+            Route::get('/css-showcase', CssShowcase::class)->name('admin.css-showcase');
+        });
     });
 });
 

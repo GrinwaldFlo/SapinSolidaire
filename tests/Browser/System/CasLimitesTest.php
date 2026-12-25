@@ -837,3 +837,43 @@ it('LIM-17 : la famille modifie sa demande pendant la validation des cadeaux', f
 
     $scenario->finish();
 });
+
+it('LIM-18 : site verrouillé entre deux saisons', function () {
+    $scenario = Scenario::start('LIM-18', 'Site verrouillé entre deux saisons',
+        "Le site est verrouillé alors qu'une saison est encore active : l'accueil invite à revenir plus tard, "
+        .'un administrateur déjà connecté perd l\'accès et une famille est renvoyée à l\'accueil. Le site est ensuite rouvert.', EDGE_CASES_GROUP);
+    $family = TestFamily::make('lim18-verrou', 'Nora', 'Sapintest-Verrou', [TestChild::girl('Lina', 7, 'Puzzle')]);
+
+    $admin = $scenario->step('Une saison est active et un administrateur est connecté', [], function () {
+        TestSeason::createActive('LIM-18');
+
+        return StaffActor::admin()->open('/admin/familles', 'Gestion des familles');
+    });
+
+    $scenario->step("Site verrouillé : l'accueil invite à revenir plus tard et ne propose pas de lien", ['EXI-SAI-09'], function () {
+        config(['app.site_locked' => true]);
+
+        BrowserSession::open('/')->see('À bientôt')->dontSee("Recevoir le lien d'accès");
+    });
+
+    $scenario->step("L'administration et la connexion sont inaccessibles, même pour l'administrateur connecté", ['EXI-SAI-09'], function () use ($admin) {
+        foreach (['/admin', '/admin/familles', '/login', '/dashboard', '/settings/profile'] as $path) {
+            $admin->browser->go($path)->see('404')->dontSee('Gestion des familles')->dontSee('Log in');
+        }
+    });
+
+    $scenario->step("Le lien d'une famille renvoie à l'accueil", ['EXI-SAI-09'], function () use ($family) {
+        $token = EmailToken::createForEmail($family->email);
+
+        BrowserSession::open('/cadeau/'.$token->token)->see('À bientôt');
+    });
+
+    $scenario->step("Site rouvert : l'administrateur retrouve l'administration et l'accueil son formulaire", ['EXI-SAI-09'], function () use ($admin) {
+        config(['app.site_locked' => false]);
+
+        $admin->open('/admin/familles', 'Gestion des familles');
+        BrowserSession::open('/')->see("Recevoir le lien d'accès");
+    });
+
+    $scenario->finish();
+});

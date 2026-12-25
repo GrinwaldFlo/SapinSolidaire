@@ -85,13 +85,15 @@ Middleware aliases are registered in bootstrap/app.php:
 
 - role -> CheckRole
 - any.role -> CheckAnyRole
+- (global, no alias) EnsureSiteUnlocked: lock between two seasons, SITE_LOCKED in .env (config app.site_locked, SeasonService::isSiteLocked()). Always wins, even over an active season (getCurrentStatus() then ignores it). Only GET / HEAD of its ALLOWED_PATHS are served (home, scripts, /up); /cadeau/* redirects to home, everything else is 404 (admin, login, settings, Livewire updates), new routes included. Files of public/ (server-diag.php) and artisan commands / queue are not affected
+- not.production -> BlockInProduction (404 when APP_ENV=production, whatever the role; for development pages)
 
 Access patterns:
 
 - /admin guarded by auth.
 - Feature-level pages guarded by role and any.role middleware.
 - Visitors with no operational roles are redirected to dashboard route.
-- CheckRole and CheckAnyRole are Livewire persistent middleware (AppServiceProvider): roles are re-checked on every Livewire action, not only on page load.
+- CheckRole, CheckAnyRole and BlockInProduction are Livewire persistent middleware (AppServiceProvider): they are re-checked on every Livewire action, not only on page load.
 - Never trust IDs or values sent by the browser: mark state that must not change #[Locked] and act on server-side state (e.g. FamilyValidation rejects only $currentRequest).
 
 Fortify behavior:
@@ -281,7 +283,7 @@ Admin components:
 - RegistrationFunnelStats: anonymous statistics of the step where families stop registering, per season.
 - FamilyDuplicates: duplicate scan + merge UI + persistent "Ignorer" (FamilyDuplicateDismissal).
 - ValidationMessageTemplates: reusable rejection/correction templates.
-- DevTools: non-production helper operations (seed, batch transitions, cleanup, access links).
+- DevTools: non-production helper operations (seed, batch transitions, cleanup, access links). Like CssShowcase, blocked in production (route middleware not.production) and hidden from the sidebar and the role access matrix.
 - CssShowcase: style preview for shared CSS classes.
 
 ## Mail And Queue Behavior
@@ -321,6 +323,8 @@ End-to-end tests in tests/Browser/System (Pest 5 browser plugin, Playwright Chro
 - "file" mailer (App\Mail\Transport\FileTransport, not registered in production): each email written to storage/app/system-tests/mails as .eml + .json (recipients, subject, bodies, links), emptied at each run.
 - Test helpers (tests/Browser/System/Support): Scenario (journal of steps with requirement ids, notes, screenshots), BrowserSession (waits run in the browser: the app is served by the test process itself, never sleep in PHP), FamilyActor / StaffActor (UI flows), Mailbox (runs the test queue, reads the mail folder), TestSettings (baseline settings), TestSeason, TestFamily (createInDatabase to arrange data), TimeMachine (moves season dates, expires tokens). Time passing is simulated by moving dates in the database.
 - Pest's in-process server reuses the application between requests: IsolateSessionPerRequest (test-only global middleware) rebuilds the session store and auth guards at each request, otherwise one tab's login leaks into every other tab.
+- Playwright stays at ~1.65: from 1.66 its server quits when its standard input is closed, as the Pest browser plugin does. Do not run update.sh during a run (it deletes the sessions).
+- KeepSlowResponseConnection (test-only global middleware) keeps the answer of requests longer than 15 seconds (duplicate scan), otherwise cut by Pest's in-process server.
 - Uploads: Pest's in-process server drops multipart files; BrowserSession::attach stores the file through a test-only route (SystemTestCase) and calls Livewire _finishUpload, as after a real upload.
 - Add a scenario: Scenario::start(id, title, description, group), then $scenario->step(title, [requirement ids], fn) for each step, $scenario->finish(). Tests must be files under tests/Browser (the plugin only starts Playwright there).
 
@@ -383,7 +387,7 @@ Blade directives (App\Services\TextLinkifier), for every custom text and rejecti
 
 Test website: every layout <body> carries @envBodyClass, which adds env-test (pink page background) when APP_ENV=test. Add it to any new layout.
 
-Live visual reference remains available at /admin/css-showcase.
+Live visual reference remains available at /admin/css-showcase (not in production).
 
 ## Common Agent Tasks
 

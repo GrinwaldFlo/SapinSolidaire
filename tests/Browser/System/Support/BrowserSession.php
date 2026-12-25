@@ -3,6 +3,7 @@
 namespace Tests\Browser\System\Support;
 
 use App\SystemTests\SystemTestPaths;
+use Pest\Browser\Playwright\Playwright;
 use Pest\Browser\Support\Screenshot;
 use PHPUnit\Framework\ExpectationFailedException;
 
@@ -15,6 +16,11 @@ use PHPUnit\Framework\ExpectationFailedException;
 final class BrowserSession
 {
     private const TIMEOUT_MS = 20000;
+
+    /**
+     * Extra time left to a script after its own deadline, so that it returns its result instead of being cut off by Playwright.
+     */
+    private const SCRIPT_MARGIN_MS = 10000;
 
     /**
      * Counts the fetch requests in progress (Livewire updates) to know when the page is settled.
@@ -173,7 +179,7 @@ final class BrowserSession
                 }
                 return false;
             }
-        JS, [$text, $timeoutMs]);
+        JS, [$text, $timeoutMs], $timeoutMs);
 
         if ($found !== true) {
             throw new ExpectationFailedException(sprintf(
@@ -237,9 +243,24 @@ final class BrowserSession
         return (string) $this->script('() => window.location.href');
     }
 
-    public function script(string $function, mixed $argument = null): mixed
+    /**
+     * Run a JavaScript function in the page.
+     *
+     * Playwright stops a script at the Pest browser timeout, even when the script itself waits longer
+     * (e.g. the duplicate scan): the timeout is raised above the script's own deadline while it runs.
+     *
+     * @param  int  $timeoutMs  Longest time the script waits by itself
+     */
+    public function script(string $function, mixed $argument = null, int $timeoutMs = self::TIMEOUT_MS): mixed
     {
-        return $this->page->script($argument === null ? $function : '('.$function.')('.json_encode($argument, JSON_UNESCAPED_UNICODE).')');
+        $previousTimeout = Playwright::timeout();
+        Playwright::setTimeout($timeoutMs + self::SCRIPT_MARGIN_MS);
+
+        try {
+            return $this->page->script($argument === null ? $function : '('.$function.')('.json_encode($argument, JSON_UNESCAPED_UNICODE).')');
+        } finally {
+            Playwright::setTimeout($previousTimeout);
+        }
     }
 
     /**

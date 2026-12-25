@@ -66,9 +66,16 @@ class RoleAccessMap
                 continue;
             }
 
+            $middleware = $route->gatherMiddleware();
+
+            // Development pages do not exist in production
+            if (app()->isProduction() && in_array('not.production', $middleware, true)) {
+                continue;
+            }
+
             $pages[] = [
                 'label' => $label,
-                'roles' => $this->allowedRoles($route->gatherMiddleware()),
+                'roles' => $this->allowedRoles($middleware),
             ];
         }
 

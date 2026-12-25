@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\BlockInProduction;
 use App\Http\Middleware\CheckAnyRole;
 use App\Http\Middleware\CheckRole;
 use App\Mail\Transport\FileTransport;
@@ -59,6 +60,7 @@ class AppServiceProvider extends ServiceProvider
         Livewire::addPersistentMiddleware([
             CheckRole::class,
             CheckAnyRole::class,
+            BlockInProduction::class,
         ]);
     }
 

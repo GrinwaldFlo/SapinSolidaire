@@ -2,24 +2,6 @@
 
 use App\Models\Role;
 use App\Models\User;
-use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
-
-/**
- * Livewire::test() skips persistent middleware, so these tests post real requests
- * to the Livewire update endpoint with the snapshot rendered by the page.
- */
-function callLivewireAction(object $test, string $html, string $method): TestResponse
-{
-    $snapshot = html_entity_decode((string) Str::of($html)->betweenFirst('wire:snapshot="', '"'), ENT_QUOTES);
-
-    return $test->withHeaders(['X-Livewire' => '1'])
-        ->postJson(app('livewire')->getUpdateUri(), [
-            'components' => [
-                ['snapshot' => $snapshot, 'updates' => [], 'calls' => [['method' => $method, 'params' => [], 'path' => '']]],
-            ],
-        ]);
-}
 
 beforeEach(function () {
     Role::firstOrCreate(['name' => Role::FAMILY_VALIDATOR]);

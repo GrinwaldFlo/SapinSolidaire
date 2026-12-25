@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Middleware\BlockInProduction;
 use App\Http\Middleware\CheckAnyRole;
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\EnsureSiteUnlocked;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,11 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(EnsureSiteUnlocked::class);
         $middleware->web(append: SetLocale::class);
 
         $middleware->alias([
             'role' => CheckRole::class,
             'any.role' => CheckAnyRole::class,
+            'not.production' => BlockInProduction::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
