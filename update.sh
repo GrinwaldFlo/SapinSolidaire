@@ -30,9 +30,29 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+# Value of APP_ENV in the .env file (last definition, without quotes, comment or spaces)
+read_app_env() {
+    [ -f .env ] || return 0
+    sed -nE 's/^[[:space:]]*APP_ENV[[:space:]]*=[[:space:]]*["'"'"']?([A-Za-z0-9_-]+).*$/\1/p' .env | tail -n 1
+}
+
 # Main update process
 main() {
     print_info "Starting SapinSolidaire website update..."
+
+    # Development packages (tests, linter) are only installed when APP_ENV=local.
+    # Any other value, or no .env file, is handled as a server.
+    local app_env
+    app_env="$(read_app_env)"
+    local composer_options=(--no-interaction --optimize-autoloader)
+    local npm_command=(npm ci --omit=dev)
+    if [ "$app_env" = "local" ]; then
+        print_info "APP_ENV=local: development packages included"
+        npm_command=(npm install)
+    else
+        print_info "APP_ENV=${app_env:-not set}: development packages excluded"
+        composer_options+=(--no-dev)
+    fi
     
     # Step 1: Pull latest changes
     print_info "Pulling latest changes from Git..."
@@ -41,7 +61,7 @@ main() {
     # Step 2: Install/Update PHP dependencies
     print_info "Installing PHP dependencies with Composer..."
     if command -v composer &> /dev/null; then
-        composer install --no-dev --no-interaction --optimize-autoloader
+        composer install "${composer_options[@]}"
         print_success "Composer dependencies installed"
     else
         print_warning "Composer not found, skipping PHP dependencies"
@@ -50,7 +70,7 @@ main() {
     # Step 3: Install/Update Node dependencies
     print_info "Installing Node dependencies..."
     if command -v npm &> /dev/null; then
-        npm ci --omit=dev
+        "${npm_command[@]}"
         print_success "Node dependencies installed"
     else
         print_warning "npm not found, skipping Node dependencies"
