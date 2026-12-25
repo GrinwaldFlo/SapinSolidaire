@@ -35,6 +35,10 @@ class AdminActionLog extends Model
 
     public const ACTION_SECOND_FACTOR_RESET = 'second_factor_reset';
 
+    public const ACTION_USER_LOGIN = 'user_login';
+
+    public const ACTION_USER_ROLES_CHANGED = 'user_roles_changed';
+
     /**
      * Human readable labels of the action types.
      *
@@ -55,11 +59,13 @@ class AdminActionLog extends Model
             self::ACTION_PROOFS_PURGED => 'Suppression des justificatifs',
             self::ACTION_USER_INVITATION => 'Invitation utilisateur',
             self::ACTION_SECOND_FACTOR_RESET => 'Réinitialisation double authentification',
+            self::ACTION_USER_LOGIN => 'Connexion',
+            self::ACTION_USER_ROLES_CHANGED => 'Modification des rôles',
         ];
     }
 
     /**
-     * Record an action made by the authenticated admin.
+     * Record an action made by the authenticated admin, or by the given user (login in progress).
      */
     public static function record(
         string $actionType,
@@ -67,10 +73,13 @@ class AdminActionLog extends Model
         ?string $familyId = null,
         ?string $giftRequestId = null,
         ?string $childId = null,
+        ?User $user = null,
     ): self {
+        $user ??= auth()->user();
+
         return self::create([
-            'user_id' => auth()->id(),
-            'user_label' => auth()->user()?->name,
+            'user_id' => $user?->getKey(),
+            'user_label' => $user?->name,
             'action_type' => $actionType,
             'description' => $description,
             'family_id' => $familyId,

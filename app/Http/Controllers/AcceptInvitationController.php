@@ -6,6 +6,7 @@ use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\User;
 use App\Services\UserInvitationService;
+use App\Services\UserLoginLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -54,6 +55,7 @@ class AcceptInvitationController extends Controller
             return redirect()->route('invitation.show', $token);
         }
 
+        app(UserLoginLog::class)->useMethod(UserLoginLog::METHOD_INVITATION);
         Auth::login($user);
         $request->session()->regenerate();
 

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
+use App\Models\AdminActionLog;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Console\Command;
@@ -55,6 +56,11 @@ class CreateAdminUser extends Command
             $user->email_verified_at = now();
             $user->save();
             $user->assignRole(Role::ADMIN);
+
+            AdminActionLog::record(
+                AdminActionLog::ACTION_USER_ROLES_CHANGED,
+                "Premier administrateur créé (commande serveur) : {$user->name} ({$user->email})",
+            );
         });
 
         $this->info("Administrateur {$input['email']} créé.");

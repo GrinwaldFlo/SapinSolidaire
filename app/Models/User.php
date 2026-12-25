@@ -206,10 +206,15 @@ class User extends Authenticatable implements PasskeyUser
 
     /**
      * Sync user roles.
+     *
+     * @return array{added: array<int, string>, removed: array<int, string>} Names of the roles that changed
      */
-    public function syncRoles(array $roleNames): void
+    public function syncRoles(array $roleNames): array
     {
         $roleIds = Role::whereIn('name', $roleNames)->pluck('id');
-        $this->roles()->sync($roleIds);
+        $changes = $this->roles()->sync($roleIds);
+        $names = fn (array $ids): array => Role::whereKey($ids)->orderBy('name')->pluck('name')->all();
+
+        return ['added' => $names($changes['attached']), 'removed' => $names($changes['detached'])];
     }
 }

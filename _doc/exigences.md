@@ -165,6 +165,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-ROL-08 | Le premier administrateur est créé par une commande sur le serveur. Le dernier administrateur ne peut ni perdre son rôle, ni supprimer son compte. |
 | EXI-ROL-09 | Tout utilisateur peut ajouter des clés d'accès (passkeys) dans ses paramètres, après confirmation de son mot de passe, puis se connecter avec elles sans mot de passe. L'appareil vérifie toujours l'empreinte, le visage ou le code. Une clé supprimée ne permet plus de se connecter. |
 | EXI-ROL-10 | L'administrateur et l'organisateur se connectent avec une clé d'accès ou un code de double authentification. Sans l'un ni l'autre, ils ne peuvent qu'en ajouter un ; s'ils en ont un, leur mot de passe seul ne donne accès à aucune page, pas même aux paramètres. En cas de perte de l'appareil, une commande sur le serveur le réinitialise. |
+| EXI-ROL-11 | Le journal des actions admin enregistre chaque connexion (utilisateur, date, méthode, adresse IP) et chaque changement de rôles (auteur, utilisateur concerné, rôles ajoutés et retirés). |
 
 ## Paramètres
 

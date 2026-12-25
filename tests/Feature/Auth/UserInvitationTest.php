@@ -224,4 +224,6 @@ test('the command creates the first admin, only once', function () {
 
     $answer('password')->assertSuccessful();
     expect(User::where('email', 'root@example.com')->sole()->isAdmin())->toBeTrue();
+    expect(AdminActionLog::where('action_type', AdminActionLog::ACTION_USER_ROLES_CHANGED)->sole()->description)
+        ->toContain('Premier administrateur')->toContain('root@example.com');
 });
