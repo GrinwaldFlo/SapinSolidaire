@@ -48,5 +48,15 @@
                 </flux:button>
             </div>
         </form>
+
+        <div x-data="passkeyLogin" x-show="supported" x-cloak class="passkey-block">
+            <flux:separator :text="__('or')" />
+
+            <flux:button type="button" icon="finger-print" class="w-full" x-on:click="login" x-bind:disabled="busy" data-test="passkey-login-button">
+                {{ __('Log in with a passkey') }}
+            </flux:button>
+
+            <x-passkey-error />
+        </div>
     </div>
 </x-layouts::auth>

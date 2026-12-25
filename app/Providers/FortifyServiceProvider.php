@@ -60,6 +60,12 @@ class FortifyServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
 
+        // Not by session: a client without cookies gets a new one at each request
+        RateLimiter::for('passkeys', fn (Request $request) => [
+            Limit::perMinute(30)->by('passkeys-ip|'.$request->ip()),
+            Limit::perMinute(10)->by('passkeys-credential|'.($request->input('credential.id') ?: Str::uuid())),
+        ]);
+
         RateLimiter::for('login', function (Request $request) {
             $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
 

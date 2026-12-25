@@ -117,6 +117,24 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        'passkeys' => 'passkeys',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Passkeys
+    |--------------------------------------------------------------------------
+    |
+    | A passkey only works on the domain it was created on: the host of APP_URL.
+    | APP_URL must be the exact address used in the browser (scheme, host, port);
+    | after a change of domain, the users have to create their passkeys again.
+    |
+    */
+
+    'passkeys' => [
+        'relying_party_id' => parse_url((string) config('app.url'), PHP_URL_HOST),
+        'allowed_origins' => [rtrim((string) config('app.url'), '/')],
+        'timeout' => 60000,
     ],
 
     /*
@@ -152,6 +170,7 @@ return [
             'confirmPassword' => true,
             // 'window' => 0
         ]),
+        Features::passkeys(['confirmPassword' => true]),
     ],
 
 ];

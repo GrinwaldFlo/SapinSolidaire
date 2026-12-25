@@ -1,3 +1,5 @@
+import './passkeys';
+
 function formatClientDateTime(value) {
     if (!value) {
         return '';

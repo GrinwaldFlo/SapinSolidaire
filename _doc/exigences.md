@@ -162,6 +162,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-ROL-07 | Les outils de développement (Dev Tools, CSS Showcase) n'existent pas en production (APP_ENV=production) : page introuvable et actions refusées, même pour l'administrateur. |
 | EXI-ROL-03 | Il n'y a pas d'inscription publique : un compte est créé depuis l'invitation d'un administrateur, qui choisit l'adresse e-mail et les rôles. Le lien est valable 7 jours et une seule fois ; il peut être renvoyé (l'ancien lien ne fonctionne plus) ou révoqué. |
 | EXI-ROL-08 | Le premier administrateur est créé par une commande sur le serveur. Le dernier administrateur ne peut ni perdre son rôle, ni supprimer son compte. |
+| EXI-ROL-09 | Tout utilisateur peut ajouter des clés d'accès (passkeys) dans ses paramètres, après confirmation de son mot de passe, puis se connecter avec elles sans mot de passe. L'appareil vérifie toujours l'empreinte, le visage ou le code. Une clé supprimée ne permet plus de se connecter. |
 
 ## Paramètres
 

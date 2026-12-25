@@ -66,8 +66,9 @@ final class Scenario
      * Run one step of the scenario. A failing step is recorded with a screenshot, then the test fails.
      *
      * @param  array<int, string>  $requirements  Requirement ids covered (see _doc/exigences.md)
+     * @param  bool  $screenshot  False when the page shows real people of the local database: the report is shared
      */
-    public function step(string $title, array $requirements, Closure $callback): mixed
+    public function step(string $title, array $requirements, Closure $callback, bool $screenshot = true): mixed
     {
         $number = ++$this->stepNumber;
         $this->notes = [];
@@ -76,13 +77,13 @@ final class Scenario
         try {
             $result = $callback();
         } catch (Throwable $exception) {
-            $this->recordStep($number, $title, $requirements, $startedAt, SystemTestJournal::STATUS_FAILED, $exception->getMessage());
+            $this->recordStep($number, $title, $requirements, $startedAt, SystemTestJournal::STATUS_FAILED, $exception->getMessage(), $screenshot);
             $this->fail("Échec à l'étape {$number} : {$title}");
 
             throw $exception;
         }
 
-        $this->recordStep($number, $title, $requirements, $startedAt, SystemTestJournal::STATUS_PASSED);
+        $this->recordStep($number, $title, $requirements, $startedAt, SystemTestJournal::STATUS_PASSED, screenshot: $screenshot);
 
         return $result;
     }
@@ -126,7 +127,7 @@ final class Scenario
     /**
      * @param  array<int, string>  $requirements
      */
-    private function recordStep(int $number, string $title, array $requirements, float $startedAt, string $status, ?string $error = null): void
+    private function recordStep(int $number, string $title, array $requirements, float $startedAt, string $status, ?string $error = null, bool $screenshot = true): void
     {
         SystemTestJournal::record(SystemTestJournal::STEP, [
             'scenario' => $this->id,
@@ -137,7 +138,7 @@ final class Scenario
             'duration_ms' => (int) round((microtime(true) - $startedAt) * 1000),
             'error' => $error,
             'notes' => $this->notes,
-            'screenshot' => $this->takeScreenshot("{$this->id}-{$number}"),
+            'screenshot' => $screenshot ? $this->takeScreenshot("{$this->id}-{$number}") : null,
         ]);
     }
 

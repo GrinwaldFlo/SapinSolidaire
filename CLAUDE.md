@@ -101,7 +101,8 @@ Fortify behavior:
 - No public registration. Accounts are created from an admin invitation (UserInvitationService, UserManagement page, /invitation/{token}): email and roles come from the invitation, token stored hashed, single use, UserInvitation::VALIDITY_DAYS (7) days, resend replaces the link, revoke deletes it.
 - First admin: php artisan users:create-admin (refused once an admin exists).
 - The last admin cannot lose the admin role nor delete the account: wrap any such change in User::withoutLosingLastAdmin().
-- Login and two-factor are rate limited.
+- Login, two-factor and passkeys are rate limited.
+- Passkeys (Fortify feature + laravel/passkeys, User implements PasskeyUser): list on /settings/passkeys, add / remove through the Fortify routes (password.confirm), login button on the login page. JS: resources/js/passkeys.js (Alpine passkeyLogin / passkeyRegistration, library loaded on click), errors shown by x-passkey-error. A passkey login skips the TOTP challenge (the device verifies PIN / biometrics). Bound to the host of APP_URL. passkeys table has an integer key (package model). Tests use Tests\Support\FakeAuthenticator; the browser suite cannot test them (needs a virtual authenticator).
 
 ## Route Map
 
@@ -330,7 +331,7 @@ End-to-end tests in tests/Browser/System (Pest 5 browser plugin, Playwright Chro
 - Playwright stays at ~1.65: from 1.66 its server quits when its standard input is closed, as the Pest browser plugin does. Do not run update.sh during a run (it deletes the sessions).
 - KeepSlowResponseConnection (test-only global middleware) keeps the answer of requests longer than 15 seconds (duplicate scan), otherwise cut by Pest's in-process server.
 - Uploads: Pest's in-process server drops multipart files; BrowserSession::attach stores the file through a test-only route (SystemTestCase) and calls Livewire _finishUpload, as after a real upload.
-- Add a scenario: Scenario::start(id, title, description, group), then $scenario->step(title, [requirement ids], fn) for each step, $scenario->finish(). Tests must be files under tests/Browser (the plugin only starts Playwright there).
+- Add a scenario: Scenario::start(id, title, description, group), then $scenario->step(title, [requirement ids], fn) for each step (screenshot: false when the page shows real people of the local database, e.g. the users page: the report is shared), $scenario->finish(). Tests must be files under tests/Browser (the plugin only starts Playwright there).
 
 ## Non-Negotiable Conventions For Agents
 
@@ -377,6 +378,8 @@ Table helpers: table-full (full width table with row dividers), table-head (thea
 Statistic helpers: stat-bar (horizontal bar on a progress element, no inline width needed), stat-grid (responsive three-column grid, stat-grid--spaced adds top spacing), stat-item (centered statistic inside a stat-grid), stat-pair (two statistics side by side inside one stat-card, e.g. families / children).
 
 Text helpers: text-multiline (free text keeping line breaks, e.g. custom texts outside notices), intro-text (introduction paragraph on public pages, combine with text-multiline for custom texts), pickup-address (pickup address on its own line under the family pickup commitment sentence).
+
+Passkey helpers: passkey-block (passkey button, separator and error under the login form), passkey-list + passkey-item (bordered list of the passkeys of an account).
 
 Tab helpers: tab-bar (row of tabs above the content), tab-item (tab button) + tab-item--active (current tab) + tab-item--error (tab holding a field in error).
 

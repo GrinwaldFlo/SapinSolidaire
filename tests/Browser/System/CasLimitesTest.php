@@ -895,7 +895,7 @@ it("LIM-19 : invitation d'un membre de l'équipe", function () {
             ->check('.checkbox-option input[value="'.Role::RECEPTION.'"]')
             ->clickButton("Envoyer l'invitation")
             ->see("Invitation envoyée à {$email}");
-    });
+    }, screenshot: false);
 
     $path = $scenario->step("La personne reçoit l'e-mail et crée son compte", ['EXI-ROL-03'], function () use ($email) {
         $url = collect(Mailbox::latestFor($email, 'Invitation')->links)->first(fn (string $link): bool => str_contains($link, '/invitation/'));

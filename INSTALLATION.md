@@ -397,6 +397,11 @@ family forms are closed, even if a season is active. Scheduled commands and queu
 Set it back to `false` to create the next season. Files served directly by the web server
 (`server-diag.php`) are not affected.
 
+### Passkeys
+
+`APP_URL` must be the exact address used by the staff (`https://`, same host): passkeys are tied to it. After a change of
+domain, the users log in with their password and create their passkeys again.
+
 ### Deletion Of The Proofs Of Habitation
 
 The scheduler (Step 10) deletes the proofs of habitation every night at 03:30, from the 7th day after the last day
