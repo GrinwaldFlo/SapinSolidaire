@@ -3,12 +3,13 @@
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 
 /**
  * Livewire::test() skips persistent middleware, so these tests post real requests
  * to the Livewire update endpoint with the snapshot rendered by the page.
  */
-function callLivewireAction(object $test, string $html, string $method): \Illuminate\Testing\TestResponse
+function callLivewireAction(object $test, string $html, string $method): TestResponse
 {
     $snapshot = html_entity_decode((string) Str::of($html)->betweenFirst('wire:snapshot="', '"'), ENT_QUOTES);
 

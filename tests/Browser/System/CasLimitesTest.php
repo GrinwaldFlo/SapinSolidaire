@@ -5,10 +5,12 @@ use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
 use App\Models\FamilyDuplicateDismissal;
+use App\Models\GeneratedPdf;
 use App\Models\GiftRequest;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\Setting;
+use Illuminate\Support\Facades\RateLimiter;
 use Tests\Browser\System\Support\BrowserSession;
 use Tests\Browser\System\Support\FamilyActor;
 use Tests\Browser\System\Support\Mailbox;
@@ -204,7 +206,7 @@ it('LIM-04 : limites et expiration des liens d\'accès', function () {
     $scenario->step('Plus tard, une nouvelle demande renvoie le même lien, valable 4 jours à partir de cette demande', ['EXI-LIE-03'], function () use ($family, $actor) {
         $firstLink = Mailbox::latestFor($family->email)->formLink();
         config(['mail.rate_limit_seconds' => 1]);
-        Illuminate\Support\Facades\RateLimiter::clear('email-request:'.$family->email);
+        RateLimiter::clear('email-request:'.$family->email);
 
         $actor->requestAccessLink();
         expect(Mailbox::countFor($family->email))->toBe(2)
@@ -485,7 +487,7 @@ it('LIM-11 : réimpression des cartes et retour arrière de la distribution', fu
         $admin->printLabels(3);
         expect($family->request()->children->pluck('code', 'first_name')->all())->toEqual($codes)
             ->and(Mailbox::for($family->email)->filter(fn ($mail) => str_contains($mail->subject, 'complète')))->toHaveCount(1)
-            ->and(App\Models\GeneratedPdf::where('season_id', Season::getActive()->id)->count())->toBe(2);
+            ->and(GeneratedPdf::where('season_id', Season::getActive()->id)->count())->toBe(2);
     });
 
     $scenario->step("Ines est réceptionnée, puis l'administrateur annule la réception depuis le suivi", ['EXI-SUI-01', 'EXI-SUI-02'], function () use ($admin, $family) {

@@ -1,6 +1,6 @@
 # Requirements
 
-- PHP 8.2
+- PHP 8.4
 - NPM
 - SQL Database (MySQL, PostgreSQL, SQLite, etc.)
 - Email server (SMTP, etc.)

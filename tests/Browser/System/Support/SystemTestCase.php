@@ -5,7 +5,7 @@ namespace Tests\Browser\System\Support;
 use App\SystemTests\SystemTestCleaner;
 use App\SystemTests\SystemTestGuard;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +56,6 @@ abstract class SystemTestCase extends TestCase
             SystemTestCleaner::rememberTemporaryUpload(FileUploadConfiguration::disk(), $path);
 
             return ['path' => TemporaryUploadedFile::signPath(str_replace(FileUploadConfiguration::path('/'), '', $path))];
-        })->middleware('web')->withoutMiddleware(ValidateCsrfToken::class);
+        })->middleware('web')->withoutMiddleware(PreventRequestForgery::class);
     }
 }

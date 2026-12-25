@@ -14,6 +14,7 @@ use App\Models\Setting;
 use App\Services\CustomText;
 use App\Services\PhoneValidationService;
 use App\Services\SeasonService;
+use Illuminate\Support\Facades\Log;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -254,7 +255,7 @@ class GiftRequestForm extends Component
                 $this->appendEmptyChild();
             }
         } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('GiftRequestForm mount error: '.$e->getMessage(), [
+            Log::error('GiftRequestForm mount error: '.$e->getMessage(), [
                 'token' => $token,
                 'exception' => $e,
             ]);

@@ -41,7 +41,7 @@ main() {
     # Step 2: Install/Update PHP dependencies
     print_info "Installing PHP dependencies with Composer..."
     if command -v composer &> /dev/null; then
-        composer install --no-interaction --optimize-autoloader
+        composer install --no-dev --no-interaction --optimize-autoloader
         print_success "Composer dependencies installed"
     else
         print_warning "Composer not found, skipping PHP dependencies"
@@ -50,7 +50,7 @@ main() {
     # Step 3: Install/Update Node dependencies
     print_info "Installing Node dependencies..."
     if command -v npm &> /dev/null; then
-        npm install
+        npm ci --omit=dev
         print_success "Node dependencies installed"
     else
         print_warning "npm not found, skipping Node dependencies"

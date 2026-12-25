@@ -24,13 +24,13 @@ Core lifecycle:
 
 ## Tech Stack
 
-- PHP 8.2+
-- Laravel 12
+- PHP 8.4+
+- Laravel 13
 - Livewire 4 (class-based components)
 - Flux UI for auth/settings pages
 - Tailwind CSS v4 via resources/css/app.css
-- Vite 7
-- Pest 4 test suite
+- Vite 8
+- Pest 5 test suite
 - Laravel Fortify (auth + two-factor)
 - barryvdh/laravel-dompdf (PDF generation)
 - giggsey/libphonenumber-for-php (Swiss phone validation)
@@ -313,7 +313,7 @@ When changing workflow logic, extend the corresponding Feature tests first.
 
 ## System Tests (browser, local database)
 
-End-to-end tests in tests/Browser/System (Pest 4 browser plugin, Playwright Chromium) run the whole season workflow against the local development database. Requirements they verify: _doc/exigences.md (French, ids EXI-<DOMAIN>-<NN>, one table row per requirement: the report parses them).
+End-to-end tests in tests/Browser/System (Pest 5 browser plugin, Playwright Chromium) run the whole season workflow against the local development database. Requirements they verify: _doc/exigences.md (French, ids EXI-<DOMAIN>-<NN>, one table row per requirement: the report parses them).
 
 - Run: composer test:system (= php artisan system-test:run [--filter=] [--headed] [--keep] [--no-build]). Refused unless APP_ENV=local. Needs npm packages installed and npx playwright install chromium once.
 - The run: system-test:prepare (snapshot of settings + seasons in storage/app/system-tests/snapshot.json, real active/future seasons moved 100 years back, test admin admin@systemtest.invalid with every role), Pest with phpunit.system.xml (MAIL_MAILER=file, IMAP copy off, queue "system-tests"), system-test:cleanup (App\SystemTests\SystemTestCleaner: families / users of the systemtest.invalid domain, seasons named "[Test système] ...", their logs, files and jobs; settings and seasons restored), then the French HTML report storage/app/system-tests/rapport.html (App\SystemTests\Report\SystemTestReport, view system-tests.report; system-test:report regenerates it). The report (with its screenshots and mails) is also copied to public/rapport-tests (config system_tests.public_path, git-ignored, APP_URL/rapport-tests) to be shared.

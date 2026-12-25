@@ -15,6 +15,7 @@ use App\Services\RegistrationFunnel;
 use App\Services\SeasonService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 trait HandlesGiftRequestShared
 {
@@ -152,7 +153,7 @@ trait HandlesGiftRequestShared
             foreach (array_keys($rules) as $field) {
                 unset($this->fieldErrors[$field]);
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $failingFields = $e->errors();
             foreach (array_keys($rules) as $field) {
                 if (isset($failingFields[$field])) {
@@ -297,7 +298,7 @@ trait HandlesGiftRequestShared
                 'proofOfHabitation.max' => 'Le fichier ne doit pas dépasser 10 Mo.',
             ]);
             unset($this->fieldErrors['proofOfHabitation']);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->fieldErrors['proofOfHabitation'] = $e->errors()['proofOfHabitation'] ?? ['Le fichier n\'est pas valide.'];
         }
     }

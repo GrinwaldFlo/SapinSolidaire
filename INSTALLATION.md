@@ -1,15 +1,15 @@
 # SapinSolidaire - Production Installation Guide
 
-A Laravel 12 + Livewire application for managing Christmas gift donations to families in need.
+A Laravel 13 + Livewire application for managing Christmas gift donations to families in need.
 
 ## System Requirements
 
 ### Server
 
 - **OS**: Linux (Ubuntu 22.04+ recommended), or CentOS 8+
-- **PHP**: 8.2 or higher (8.3+ recommended)
+- **PHP**: 8.4 or higher
 - **Composer**: 2.2 or higher
-- **Node.js**: 18.x or 20.x
+- **Node.js**: 22.12 or higher
 - **npm**: 9.x or higher
 
 ### Databases
@@ -49,11 +49,11 @@ Before starting, ensure you have:
 sudo apt update && sudo apt upgrade -y
 
 # Install PHP and extensions
-sudo apt install -y php8.3 php8.3-cli php8.3-fpm php8.3-pgsql php8.3-mbstring \
-  php8.3-xml php8.3-curl php8.3-zip php8.3-bcmath php8.3-gd php8.3-intl
+sudo apt install -y php8.4 php8.4-cli php8.4-fpm php8.4-pgsql php8.4-mbstring \
+  php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-gd php8.4-intl
 
 # Install Node.js and npm
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 
 # Install Composer
@@ -95,7 +95,7 @@ php artisan optimize:clear
 
 ```bash
 # Install Node dependencies
-npm install --production
+npm ci --omit=dev
 
 # Build assets for production
 npm run build
@@ -211,7 +211,7 @@ server {
     }
 
     location ~ \.php$ {
-        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         include fastcgi_params;
@@ -413,7 +413,7 @@ APP_DEBUG=true
 
 Then restart PHP-FPM:
 ```bash
-sudo systemctl restart php8.3-fpm
+sudo systemctl restart php8.4-fpm
 ```
 
 ---

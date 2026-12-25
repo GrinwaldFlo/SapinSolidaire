@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\LazyCollection;
 
 class SlotAssignmentService
 {
@@ -171,7 +172,7 @@ class SlotAssignmentService
      * Get unassigned gift requests with gifts to pick up (printed or received children, lazy cursor),
      * in random order: the slots are filled from the earliest, so the families get a random slot.
      */
-    protected function getUnassignedRequests(Season $season): \Illuminate\Support\LazyCollection
+    protected function getUnassignedRequests(Season $season): LazyCollection
     {
         return GiftRequest::withGiftsToPickUp($season)
             ->whereNull('slot_start_datetime')

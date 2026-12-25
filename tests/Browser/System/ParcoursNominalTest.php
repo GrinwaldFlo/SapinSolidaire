@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Child;
+use App\Models\EmailToken;
 use App\Models\GeneratedPdf;
 use App\Models\GiftRequest;
 use App\Models\Season;
@@ -140,7 +141,7 @@ it('déroule une saison complète sans incident', function () {
         $family = (new FamilyActor($alpha))->requestAccessLink()->openLinkFromLatestMail();
         $family->browser->see('Modifier votre demande')->dontSee('Conditions');
 
-        expect(\App\Models\EmailToken::where('email', $alpha->email)->count())->toBe(1);
+        expect(EmailToken::where('email', $alpha->email)->count())->toBe(1);
     });
 
     $scenario->step('Temps simulé : la date limite d\'inscription est passée, l\'accueil ne propose plus de lien', ['EXI-SAI-06'], function () {

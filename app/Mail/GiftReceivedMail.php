@@ -11,6 +11,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -99,7 +100,7 @@ class GiftReceivedMail extends Mailable implements ShouldQueue
         $icsContent = $this->generateIcs($start, $end, $siteName);
 
         return [
-            \Illuminate\Mail\Mailables\Attachment::fromData(fn () => $icsContent, 'retrait-cadeaux.ics')
+            Attachment::fromData(fn () => $icsContent, 'retrait-cadeaux.ics')
                 ->withMime('text/calendar'),
         ];
     }

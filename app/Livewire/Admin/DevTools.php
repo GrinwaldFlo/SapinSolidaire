@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
+use App\Models\GeneratedPdf;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Services\FamilyDeletionService;
@@ -258,7 +259,7 @@ class DevTools extends Component
         $proofPaths = GiftRequest::whereNotNull('proof_of_habitation_path')
             ->pluck('proof_of_habitation_path');
 
-        $pdfPaths = \App\Models\GeneratedPdf::pluck('path');
+        $pdfPaths = GeneratedPdf::pluck('path');
 
         try {
             DB::transaction(function (): void {

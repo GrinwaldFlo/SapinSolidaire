@@ -10,12 +10,13 @@ use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Services\CustomText;
+use Illuminate\Mail\Mailable;
 
 beforeEach(function () {
     Setting::clearCache();
 });
 
-function renderMailText(\Illuminate\Mail\Mailable $mail): string
+function renderMailText(Mailable $mail): string
 {
     $content = $mail->content();
 
