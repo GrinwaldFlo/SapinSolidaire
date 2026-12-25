@@ -503,6 +503,19 @@ trait HandlesGiftRequestShared
         return false;
     }
 
+    /**
+     * Read the rules checked by validateCity() and validateChild() from the settings: when the form opens and
+     * again when it is submitted, as an admin may have changed them in between.
+     */
+    protected function loadEligibilityRules(): void
+    {
+        $this->maxChildAge = Setting::getMaxChildAge();
+        $this->allowedCities = Setting::getAllowedCities();
+        $this->giftRestrictions = Setting::getGiftRestrictions();
+        $this->giftsWithShoeSize = Setting::getGiftsWithShoeSize();
+        $this->giftsWithSize = Setting::getGiftsWithSize();
+    }
+
     public function submit(): void
     {
         // mount() leaves tokenValid false for an invalid token or an inactive season
@@ -524,6 +537,7 @@ trait HandlesGiftRequestShared
             return;
         }
 
+        $this->loadEligibilityRules();
         $this->hasAttemptedSubmit = true;
         $this->recordFunnelStep(RegistrationFunnelCounter::STEP_SUBMIT_ATTEMPTED);
 

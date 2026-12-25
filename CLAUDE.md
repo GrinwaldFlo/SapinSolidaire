@@ -267,7 +267,7 @@ Important evolution points:
 Family components:
 
 - Home: email link request, season status messaging, throttling.
-- GiftRequestForm: token gating, eligibility, family/children CRUD, proof upload, realtime validation.
+- GiftRequestForm: token gating, eligibility, family/children CRUD, proof upload, realtime validation. Rules coming from the settings are #[Locked] and read again by submit() (loadEligibilityRules()): add any new rule there.
 
 Admin components:
 

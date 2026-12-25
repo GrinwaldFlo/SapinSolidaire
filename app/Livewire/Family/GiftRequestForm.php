@@ -130,18 +130,24 @@ class GiftRequestForm extends Component
     #[Locked]
     public int $maxConsecutiveYears = 3;
 
+    // Eligibility rules (loadEligibilityRules()): locked, the browser cannot change them
+    #[Locked]
     public int $maxChildAge = 12;
 
+    #[Locked]
     public array $allowedCities = [];
 
     public string $selectedCity = '';
 
     public array $giftSuggestions = [];
 
+    #[Locked]
     public array $giftRestrictions = [];
 
+    #[Locked]
     public array $giftsWithShoeSize = [];
 
+    #[Locked]
     public array $giftsWithSize = [];
 
     public string $pickupConditionDateText = '';
@@ -184,12 +190,8 @@ class GiftRequestForm extends Component
             $this->maxConsecutiveYears = Setting::getMaxConsecutiveYears();
             // Disabled limit: nothing to accept, the step is skipped
             $this->consecutiveYearsAccepted = ! Setting::isConsecutiveYearsLimitEnabled();
-            $this->maxChildAge = Setting::getMaxChildAge();
-            $this->allowedCities = Setting::getAllowedCities();
+            $this->loadEligibilityRules();
             $this->giftSuggestions = Setting::getGiftSuggestions();
-            $this->giftRestrictions = Setting::getGiftRestrictions();
-            $this->giftsWithShoeSize = Setting::getGiftsWithShoeSize();
-            $this->giftsWithSize = Setting::getGiftsWithSize();
             $this->proofOfHabitationEnabled = Setting::isProofOfHabitationEnabled();
             $this->familyFormMultiStepEnabled = Setting::isFamilyFormMultiStepEnabled();
 
