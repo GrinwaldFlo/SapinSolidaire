@@ -14,7 +14,7 @@ beforeEach(function () {
 });
 
 test('dev tools page shows season independent tools when no season is active', function () {
-    $this->actingAs($this->admin)
+    $this->actingAsVerified($this->admin)
         ->get(route('admin.dev-tools'))
         ->assertOk();
 

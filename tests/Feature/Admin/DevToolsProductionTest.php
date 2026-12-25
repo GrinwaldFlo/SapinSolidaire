@@ -12,7 +12,7 @@ beforeEach(function () {
 
     $this->admin = User::factory()->create();
     $this->admin->assignRole(Role::ADMIN);
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 });
 
 function useEnvironment(string $environment): void

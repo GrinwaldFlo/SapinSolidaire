@@ -5,6 +5,7 @@ namespace Tests\Browser\System\Support;
 use App\Models\Child;
 use App\Models\Role;
 use App\Models\User;
+use Laravel\Fortify\Actions\EnableTwoFactorAuthentication;
 
 /**
  * A staff member using the admin console in its own browser tab.
@@ -40,15 +41,47 @@ final class StaffActor
         return self::login($email, $password);
     }
 
+    /**
+     * Log in, with a recovery code for the roles that need a second factor (an authenticator code works only
+     * once, two logins within 30 seconds would fail). Their 2FA is enabled here when missing.
+     */
     public static function login(string $email, string $password): self
     {
-        $browser = BrowserSession::open('/login');
-        $browser->fill('[name="email"]', $email)
-            ->fill('[name="password"]', $password)
-            ->click('@login-button')
-            ->see('Bienvenue sur');
+        $user = User::where('email', $email)->sole();
+        $recoveryCode = $user->requiresSecondFactor() ? self::recoveryCode($user) : null;
+
+        $browser = self::submitPassword($email, $password);
+
+        if ($recoveryCode !== null) {
+            $browser->click('utiliser un code de secours')
+                ->fill('[name="recovery_code"]', $recoveryCode)
+                ->clickButton('Continuer');
+        }
+
+        $browser->see('Bienvenue sur');
 
         return new self($browser);
+    }
+
+    /**
+     * Fill in the login form only: what comes next depends on the account.
+     */
+    public static function submitPassword(string $email, string $password): BrowserSession
+    {
+        return BrowserSession::open('/login')
+            ->fill('[name="email"]', $email)
+            ->fill('[name="password"]', $password)
+            ->click('@login-button');
+    }
+
+    private static function recoveryCode(User $user): string
+    {
+        if (! $user->hasEnabledTwoFactorAuthentication()) {
+            app(EnableTwoFactorAuthentication::class)($user);
+            $user->forceFill(['two_factor_confirmed_at' => now()])->save();
+        }
+
+        return $user->recoveryCodes()[0];
     }
 
     public function open(string $path, string $expectedText): self

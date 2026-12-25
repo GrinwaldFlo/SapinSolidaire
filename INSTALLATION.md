@@ -397,6 +397,14 @@ family forms are closed, even if a season is active. Scheduled commands and queu
 Set it back to `false` to create the next season. Files served directly by the web server
 (`server-diag.php`) are not affected.
 
+### Lost Passkey Or Phone
+
+Admins and organizers must log in with a passkey or a 2FA code. A person who lost the device (and the recovery codes)
+is reset on the server, after checking who is asking:
+```bash
+sudo -u www-data php artisan users:reset-second-factor person@example.com
+```
+
 ### Passkeys
 
 `APP_URL` must be the exact address used by the staff (`https://`, same host): passkeys are tied to it. After a change of

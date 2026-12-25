@@ -52,7 +52,7 @@ it('déroule une saison complète sans incident', function () {
             ->see('À bientôt')
             ->see("Aucune période de demandes n'est actuellement programmée")
             ->dontSee("Recevoir le lien d'accès")
-            ->dontSee('Log in');
+            ->dontSee('Se connecter');
     });
 
     $admin = $scenario->step("L'administrateur de test se connecte", ['EXI-ROL-01'], fn () => StaffActor::admin());

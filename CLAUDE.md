@@ -93,7 +93,7 @@ Access patterns:
 - /admin guarded by auth.
 - Feature-level pages guarded by role and any.role middleware.
 - Visitors with no operational roles are redirected to dashboard route.
-- CheckRole, CheckAnyRole and BlockInProduction are Livewire persistent middleware (AppServiceProvider): they are re-checked on every Livewire action, not only on page load.
+- CheckRole, CheckAnyRole and BlockInProduction (and RequireSecondFactor) are Livewire persistent middleware (AppServiceProvider): they are re-checked on every Livewire action, not only on page load.
 - Never trust IDs or values sent by the browser: mark state that must not change #[Locked] and act on server-side state (e.g. FamilyValidation rejects only $currentRequest).
 
 Fortify behavior:
@@ -102,6 +102,7 @@ Fortify behavior:
 - First admin: php artisan users:create-admin (refused once an admin exists).
 - The last admin cannot lose the admin role nor delete the account: wrap any such change in User::withoutLosingLastAdmin().
 - Login, two-factor and passkeys are rate limited.
+- Second factor required for Role::SECOND_FACTOR_ROLES (admin, organizer): RequireSecondFactor (web group + Livewire persistent middleware) opens the site only if the session proved a passkey or a 2FA code (App\Services\SecondFactor, session key set by the MarkSecondFactorVerified listener), never because the account merely has one. Without any: only the setup pages (/double-authentification); with one not proved (password only, remember me): only /double-authentification/confirmer, not the settings (a stolen password could add a passkey). New pages are closed by default; the open routes are the constants of the middleware. Lost device: php artisan users:reset-second-factor {email}. Tests: $this->actingAsVerified($user) for HTTP requests as admin / organizer (Livewire::test() does not need it); StaffActor::login() handles it in browser tests.
 - Passkeys (Fortify feature + laravel/passkeys, User implements PasskeyUser): list on /settings/passkeys, add / remove through the Fortify routes (password.confirm), login button on the login page. JS: resources/js/passkeys.js (Alpine passkeyLogin / passkeyRegistration, library loaded on click), errors shown by x-passkey-error. A passkey login skips the TOTP challenge (the device verifies PIN / biometrics). Bound to the host of APP_URL. passkeys table has an integer key (package model). Tests use Tests\Support\FakeAuthenticator; the browser suite cannot test them (needs a virtual authenticator).
 
 ## Route Map

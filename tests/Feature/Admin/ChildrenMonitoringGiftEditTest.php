@@ -54,21 +54,21 @@ beforeEach(function () {
 });
 
 test('admin sees the gift edit button', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->assertSeeHtml('Modifier le cadeau');
 });
 
 test('organizer does not see the gift edit button', function () {
-    $this->actingAs($this->organizer);
+    $this->actingAsVerified($this->organizer);
 
     Livewire::test(ChildrenMonitoring::class)
         ->assertDontSeeHtml('Modifier le cadeau');
 });
 
 test('admin can change a gift and the change is logged', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->call('editGift', $this->child->id)
@@ -93,7 +93,7 @@ test('admin can change a gift and the change is logged', function () {
 });
 
 test('cancel leaves the gift unchanged and writes no log', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->call('editGift', $this->child->id)
@@ -106,7 +106,7 @@ test('cancel leaves the gift unchanged and writes no log', function () {
 });
 
 test('saving the same gift writes no log', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->call('editGift', $this->child->id)
@@ -117,7 +117,7 @@ test('saving the same gift writes no log', function () {
 });
 
 test('an empty gift is refused', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->call('editGift', $this->child->id)
@@ -129,7 +129,7 @@ test('an empty gift is refused', function () {
 });
 
 test('organizer cannot edit a gift', function () {
-    $this->actingAs($this->organizer);
+    $this->actingAsVerified($this->organizer);
 
     Livewire::test(ChildrenMonitoring::class)
         ->call('editGift', $this->child->id)
@@ -152,7 +152,7 @@ test('gift update appears in the admin action log page', function () {
         'child_id' => $this->child->id,
     ]);
 
-    $this->actingAs($this->admin)
+    $this->actingAsVerified($this->admin)
         ->get(route('admin.admin-action-logs'))
         ->assertOk()
         ->assertSee('Modification cadeau')
@@ -161,14 +161,14 @@ test('gift update appears in the admin action log page', function () {
 
 test('gift column shows height and shoe size when set', function () {
     $this->child->update(['height' => 120, 'shoe_size' => '32']);
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->assertSeeHtml('<span class="gift-sizes">120 cm / P. 32</span>');
 });
 
 test('gift column shows no sizes when neither is set', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(ChildrenMonitoring::class)
         ->assertDontSeeHtml('gift-sizes');

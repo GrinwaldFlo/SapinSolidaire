@@ -50,7 +50,7 @@ final class BrowserSession
      */
     public static function open(string $path): self
     {
-        $session = new self(visit($path));
+        $session = new self(visit($path)->withLocale('fr-FR'));
         $session->trackFetches();
         Scenario::current()?->useBrowser($session);
 

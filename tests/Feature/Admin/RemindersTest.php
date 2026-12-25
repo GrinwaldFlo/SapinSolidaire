@@ -324,11 +324,11 @@ test('the page is reserved to admins', function (string $roleName) {
     $user = User::factory()->create();
     $user->assignRole($roleName);
 
-    $this->actingAs($user)->get(route('admin.reminders'))->assertForbidden();
+    $this->actingAsVerified($user)->get(route('admin.reminders'))->assertForbidden();
 })->with([Role::VALIDATOR, Role::FAMILY_VALIDATOR, Role::ORGANIZER, Role::RECEPTION]);
 
 test('admins can open the page', function () {
-    $this->actingAs($this->admin)->get(route('admin.reminders'))->assertOk();
+    $this->actingAsVerified($this->admin)->get(route('admin.reminders'))->assertOk();
 });
 
 test('gift requests expose their status label and badge class', function (string $status, string $label, string $badge) {

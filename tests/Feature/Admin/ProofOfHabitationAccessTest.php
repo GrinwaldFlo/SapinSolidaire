@@ -54,13 +54,13 @@ test('proof of habitation is shown on the family validation page', function () {
 });
 
 test('roles validating families can open the proof of habitation', function (string $role) {
-    $this->actingAs(userWithRole($role))
+    $this->actingAsVerified(userWithRole($role))
         ->get(route('admin.proof-of-habitation', $this->giftRequest))
         ->assertOk();
 })->with([Role::FAMILY_VALIDATOR, Role::VALIDATOR, Role::ADMIN]);
 
 test('other roles cannot open the proof of habitation', function (string $role) {
-    $this->actingAs(userWithRole($role))
+    $this->actingAsVerified(userWithRole($role))
         ->get(route('admin.proof-of-habitation', $this->giftRequest))
         ->assertForbidden();
 })->with([Role::ORGANIZER, Role::RECEPTION]);

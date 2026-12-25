@@ -10,7 +10,9 @@ use App\Models\GiftRequest;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\Setting;
+use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Browser\System\Support\BrowserSession;
 use Tests\Browser\System\Support\FamilyActor;
 use Tests\Browser\System\Support\Mailbox;
@@ -858,7 +860,7 @@ it('LIM-18 : site verrouillé entre deux saisons', function () {
 
     $scenario->step("L'administration et la connexion sont inaccessibles, même pour l'administrateur connecté", ['EXI-SAI-09'], function () use ($admin) {
         foreach (['/admin', '/admin/familles', '/login', '/dashboard', '/settings/profile'] as $path) {
-            $admin->browser->go($path)->see('404')->dontSee('Gestion des familles')->dontSee('Log in');
+            $admin->browser->go($path)->see('404')->dontSee('Gestion des familles')->dontSee('Se connecter');
         }
     });
 
@@ -916,6 +918,50 @@ it("LIM-19 : invitation d'un membre de l'équipe", function () {
 
     $scenario->step('Le lien déjà utilisé est refusé', ['EXI-ROL-03'], function () use ($path) {
         BrowserSession::open($path)->see('Invitation non valable');
+    });
+
+    $scenario->finish();
+});
+
+it('LIM-20 : double authentification obligatoire', function () {
+    $scenario = Scenario::start('LIM-20', 'Double authentification obligatoire',
+        "Un organisateur sans double authentification ne peut qu'en ajouter une ; il active l'application d'authentification et accède au site. "
+        .'À la connexion suivante, son mot de passe ne suffit plus.', EDGE_CASES_GROUP);
+    $email = 'lim20-organisateur@'.config('system_tests.email_domain');
+    $password = 'Mot-de-passe-lim20';
+
+    $browser = $scenario->step('Un organisateur sans double authentification est renvoyé vers son ajout', ['EXI-ROL-10'], function () use ($email, $password) {
+        TestSeason::createActive('LIM-20');
+        User::create(['name' => 'Test lim20', 'email' => $email, 'password' => $password])->assignRole(Role::ORGANIZER);
+
+        $browser = StaffActor::submitPassword($email, $password)->see('Sécurisez votre compte');
+        $browser->go('/admin/familles')->see('Sécurisez votre compte')->dontSee('Gestion des familles');
+
+        return $browser;
+    });
+
+    $scenario->step("Il active l'application d'authentification et accède au site", ['EXI-ROL-10'], function () use ($browser, $email, $password) {
+        $browser->click('@setup-code-link')
+            ->fill('[name="password"]', $password)
+            ->click('@confirm-password-button')
+            ->clickButton('Activer')
+            ->clickButton('Continuer');
+
+        $secret = decrypt(User::where('email', $email)->sole()->two_factor_secret);
+        foreach (str_split(app(Google2FA::class)->getCurrentOtp($secret)) as $index => $digit) {
+            $browser->fill('[aria-label="Character '.($index + 1).' of 6"]', $digit);
+        }
+
+        $browser->clickButton('Confirmer')->see('Activée');
+
+        $browser->go('/admin/familles')->see('Gestion des familles');
+    });
+
+    $scenario->step('À la connexion suivante, le mot de passe seul ne suffit pas', ['EXI-ROL-10'], function () use ($email, $password) {
+        $browser = StaffActor::submitPassword($email, $password)->see("Code d'authentification");
+        $browser->go('/admin/familles')->see('Se connecter à votre compte')->dontSee('Gestion des familles');
+
+        StaffActor::login($email, $password)->open('/admin/familles', 'Gestion des familles');
     });
 
     $scenario->finish();

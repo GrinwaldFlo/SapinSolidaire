@@ -44,11 +44,12 @@ function passkeyComponent(extra) {
 }
 
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('passkeyLogin', () => passkeyComponent({
+    // routes: other endpoints than the login ones, to confirm the identity of the logged in user
+    window.Alpine.data('passkeyLogin', (routes = undefined) => passkeyComponent({
         login() {
             return this.run(async (passkeys) => {
                 const remember = document.querySelector('[name="remember"]')?.checked ?? false;
-                const response = await passkeys.verify({ remember });
+                const response = await passkeys.verify({ remember, routes });
 
                 window.location.assign(response.redirect);
             });

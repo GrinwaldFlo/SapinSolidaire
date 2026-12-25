@@ -33,6 +33,8 @@ class AdminActionLog extends Model
 
     public const ACTION_USER_INVITATION = 'user_invitation';
 
+    public const ACTION_SECOND_FACTOR_RESET = 'second_factor_reset';
+
     /**
      * Human readable labels of the action types.
      *
@@ -52,6 +54,7 @@ class AdminActionLog extends Model
             self::ACTION_FINAL_REJECTION_RELEASED => 'Numéros libérés (refus définitif)',
             self::ACTION_PROOFS_PURGED => 'Suppression des justificatifs',
             self::ACTION_USER_INVITATION => 'Invitation utilisateur',
+            self::ACTION_SECOND_FACTOR_RESET => 'Réinitialisation double authentification',
         ];
     }
 

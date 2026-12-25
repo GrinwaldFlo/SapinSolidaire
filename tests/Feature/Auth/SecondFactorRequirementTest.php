@@ -1,0 +1,209 @@
+<?php
+
+use App\Mail\UserInvitationMail;
+use App\Models\AdminActionLog;
+use App\Models\Role;
+use App\Models\User;
+use App\Services\UserInvitationService;
+use Database\Seeders\RoleSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\FakeAuthenticator;
+
+beforeEach(function () {
+    $this->seed(RoleSeeder::class);
+    $this->authenticator = new FakeAuthenticator(config('app.url'));
+});
+
+function staff(string $role, bool $withTwoFactor = false): User
+{
+    $user = $withTwoFactor ? User::factory()->withTwoFactor()->create() : User::factory()->create();
+    $user->assignRole($role);
+
+    return $user;
+}
+
+function addPasskey(User $user, FakeAuthenticator $authenticator): void
+{
+    test()->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
+    $options = test()->getJson(route('passkey.registration-options'))->assertOk()->json('options');
+    test()->postJson(route('passkey.store'), ['name' => 'Clé', 'credential' => $authenticator->register($options)])->assertSuccessful();
+}
+
+function newSession(): void
+{
+    test()->flushSession();
+    auth()->logout();
+}
+
+function passwordLogin(User $user): TestResponse
+{
+    return test()->post(route('login.store'), ['email' => $user->email, 'password' => 'password']);
+}
+
+test('admins and organizers without second factor are sent to the setup page', function (string $role) {
+    passwordLogin($user = staff($role));
+    $this->assertAuthenticatedAs($user);
+
+    foreach (['dashboard', 'admin.dashboard', 'admin.families', 'profile.edit', 'user-password.edit'] as $page) {
+        $this->get(route($page))->assertRedirect(route('second-factor.setup'));
+    }
+
+    $this->get(route('second-factor.setup'))->assertOk()
+        ->assertSee(route('passkeys.show'))
+        ->assertSee(route('two-factor.show'));
+})->with(Role::SECOND_FACTOR_ROLES);
+
+test('the other roles keep logging in with a password only', function (string $role, string $page) {
+    passwordLogin(staff($role));
+
+    $this->get(route($page))->assertOk();
+})->with([[Role::VALIDATOR, 'admin.validation'], [Role::FAMILY_VALIDATOR, 'admin.family-validation'], [Role::RECEPTION, 'admin.reception']]);
+
+test('adding a passkey opens the site at once', function () {
+    $admin = staff(Role::ADMIN);
+    $this->actingAs($admin)->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('passkeys.show'))->assertOk();
+
+    addPasskey($admin, $this->authenticator);
+
+    $this->get(route('admin.users'))->assertOk();
+});
+
+test('the 2FA page is open to an admin without second factor', function () {
+    $this->actingAs(staff(Role::ADMIN))->withSession(['auth.password_confirmed_at' => time()])
+        ->get(route('two-factor.show'))->assertOk();
+});
+
+test('a passkey login opens the site', function () {
+    addPasskey($admin = staff(Role::ADMIN), $this->authenticator);
+    newSession();
+
+    $options = $this->getJson(route('passkey.login-options'))->json('options');
+    $this->postJson(route('passkey.login'), ['credential' => $this->authenticator->verify($options)])->assertOk();
+
+    $this->get(route('admin.users'))->assertOk();
+});
+
+test('a 2FA login opens the site, only once the code is given', function () {
+    $admin = staff(Role::ADMIN, withTwoFactor: true);
+
+    passwordLogin($admin)->assertRedirect(route('two-factor.login'));
+    $this->get(route('admin.users'))->assertRedirect(route('login'));
+
+    $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1']);
+    $this->get(route('admin.users'))->assertOk();
+});
+
+test('the password alone of an account with a passkey gives access to nothing, not even to another passkey', function () {
+    addPasskey($admin = staff(Role::ADMIN), $this->authenticator);
+    newSession();
+    passwordLogin($admin);
+    $this->assertAuthenticatedAs($admin);
+    $this->withSession(['auth.password_confirmed_at' => time()]);
+
+    foreach (Route::getRoutes()->getRoutesByName() as $name => $route) {
+        $allowed = ['home', 'logout', 'second-factor.challenge', 'second-factor.code', 'passkey.confirm-options', 'passkey.confirm'];
+
+        // Family form, scripts and Livewire updates (checked with the route of the page, see below)
+        if (in_array($name, [...$allowed, 'gift.form'], true) || str_ends_with($name, 'livewire.update')
+            || ! in_array('web', $route->gatherMiddleware(), true)) {
+            continue;
+        }
+
+        $uri = '/'.preg_replace('/\{[^}]+\}/', 'x', $route->uri());
+        $response = $this->call($route->methods()[0], $uri);
+
+        // Unknown record of the test address (x): nothing is served either
+        expect($response->isRedirect() || in_array($response->getStatusCode(), [403, 404], true))
+            ->toBeTrue("{$name} answers {$response->getStatusCode()}");
+    }
+
+    $this->getJson(route('passkey.registration-options'))->assertForbidden();
+    $this->get(route('two-factor.show'))->assertRedirect(route('second-factor.challenge'));
+    expect($admin->passkeys()->count())->toBe(1)->and($admin->fresh()->two_factor_secret)->toBeNull();
+});
+
+test('after a password login, the passkey is asked and gives access to the requested page', function () {
+    addPasskey($admin = staff(Role::ADMIN), $this->authenticator);
+    newSession();
+    passwordLogin($admin);
+
+    $this->get(route('admin.users'))->assertRedirect(route('second-factor.challenge'));
+    $this->get(route('second-factor.challenge'))->assertOk()->assertSee('challenge-passkey-button', false)->assertDontSee('challenge-code-button', false);
+
+    $options = $this->getJson(route('passkey.confirm-options'))->assertOk()->json('options');
+    $this->postJson(route('passkey.confirm'), ['credential' => $this->authenticator->verify($options)])
+        ->assertOk()->assertJson(['redirect' => route('admin.users')]);
+
+    $this->get(route('admin.users'))->assertOk();
+});
+
+test('a session restored without code ("remember me") has to give it', function () {
+    $admin = staff(Role::ADMIN, withTwoFactor: true);
+    $this->actingAs($admin);
+
+    $this->get(route('admin.users'))->assertRedirect(route('second-factor.challenge'));
+    $this->post(route('second-factor.code'))->assertRedirect(route('two-factor.login'));
+    $this->assertGuest();
+
+    $this->get(route('two-factor.login'))->assertOk();
+    $this->post(route('two-factor.login.store'), ['recovery_code' => 'wrong']);
+    $this->assertGuest();
+
+    $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1']);
+    $this->get(route('admin.users'))->assertOk();
+});
+
+test('the proof of one user is not valid for another one in the same session', function () {
+    $this->actingAsVerified(staff(Role::ADMIN));
+    $this->actingAs(staff(Role::ADMIN, withTwoFactor: true));
+
+    $this->get(route('admin.users'))->assertRedirect(route('second-factor.challenge'));
+});
+
+test('removing the last second factor leads back to the setup page', function () {
+    addPasskey($admin = staff(Role::ADMIN), $this->authenticator);
+
+    $this->delete(route('passkey.destroy', $admin->passkeys()->sole()));
+
+    $this->get(route('admin.users'))->assertRedirect(route('second-factor.setup'));
+});
+
+test('actions of a page already open are refused as soon as the second factor is required', function () {
+    $user = staff(Role::FAMILY_VALIDATOR);
+    $html = $this->actingAs($user)->get(route('admin.family-validation'))->assertOk()->getContent();
+    $user->assignRole(Role::ORGANIZER);
+
+    // Only one action: within one test, Livewire does not check again a second one of the same page
+    callLivewireAction($this, $html, 'skip')->assertForbidden();
+});
+
+test('an invited organizer has to set it up right after creating the account', function () {
+    Mail::fake();
+    app(UserInvitationService::class)->invite('new@example.com', [Role::ORGANIZER], staff(Role::ADMIN));
+    $url = Mail::queued(UserInvitationMail::class)->last()->invitationUrl;
+
+    $this->followingRedirects()
+        ->post($url, ['name' => 'Bob', 'password' => 'password', 'password_confirmation' => 'password'])
+        ->assertOk()->assertSee('setup-passkey-link', false);
+});
+
+test('the command resets the second factor of a lost device', function () {
+    config(['session.driver' => 'database']);
+    addPasskey($admin = staff(Role::ADMIN, withTwoFactor: false), $this->authenticator);
+    DB::table('sessions')->insert(['id' => 'lost-device', 'user_id' => $admin->id, 'payload' => '', 'last_activity' => time()]);
+    DB::table('sessions')->insert(['id' => 'other-user', 'user_id' => staff(Role::ADMIN)->id, 'payload' => '', 'last_activity' => time()]);
+
+    $this->artisan('users:reset-second-factor', ['email' => 'unknown@example.com'])->assertFailed();
+    $this->artisan('users:reset-second-factor', ['email' => $admin->email])->expectsConfirmation("Supprimer les clés d'accès et la 2FA de {$admin->name} ({$admin->email}) ?", 'no')->assertFailed();
+    expect($admin->fresh()->hasSecondFactor())->toBeTrue();
+
+    $this->artisan('users:reset-second-factor', ['email' => $admin->email])->expectsConfirmation("Supprimer les clés d'accès et la 2FA de {$admin->name} ({$admin->email}) ?", 'yes')->assertSuccessful();
+
+    expect($admin->fresh()->hasSecondFactor())->toBeFalse()
+        ->and(DB::table('sessions')->pluck('id'))->not->toContain('lost-device')->toContain('other-user')
+        ->and(AdminActionLog::where('action_type', AdminActionLog::ACTION_SECOND_FACTOR_RESET)->count())->toBe(1);
+});

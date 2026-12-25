@@ -33,7 +33,7 @@ function signInAdmin(object $test): void
     Role::firstOrCreate(['name' => Role::ADMIN]);
     $admin = User::factory()->create();
     $admin->assignRole(Role::ADMIN);
-    $test->actingAs($admin);
+    $test->actingAsVerified($admin);
 }
 
 test('every route except the home page, its scripts and the health check is closed', function () {

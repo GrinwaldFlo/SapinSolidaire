@@ -103,6 +103,22 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
+     * Check if one of the roles requires a passkey or a 2FA code (RequireSecondFactor middleware).
+     */
+    public function requiresSecondFactor(): bool
+    {
+        return $this->hasAnyRole(Role::SECOND_FACTOR_ROLES);
+    }
+
+    /**
+     * Check if the account has a passkey or an enabled 2FA.
+     */
+    public function hasSecondFactor(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->hasPasskeysEnabled();
+    }
+
+    /**
      * @param  Builder<User>  $query
      */
     public function scopeAdmins(Builder $query): void

@@ -96,10 +96,10 @@ test('only an admin can open the page and use its invitation actions', function 
     $organizer = User::factory()->create();
     $organizer->assignRole(Role::ORGANIZER);
 
-    $this->actingAs($organizer)->get(route('admin.users'))->assertForbidden();
+    $this->actingAsVerified($organizer)->get(route('admin.users'))->assertForbidden();
 
     // Page opened as admin, role lost since: the action of the nested component is refused
-    $html = $this->actingAs($this->admin)->get(route('admin.users'))->assertOk()->getContent();
+    $html = $this->actingAsVerified($this->admin)->get(route('admin.users'))->assertOk()->getContent();
     $nested = substr($html, strrpos(substr($html, 0, strpos($html, 'Inviter un utilisateur')), 'wire:snapshot'));
     $organizer->assignRole(Role::ADMIN);
     $this->admin->removeRole(Role::ADMIN);

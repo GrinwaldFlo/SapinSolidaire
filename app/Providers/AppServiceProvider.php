@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\BlockInProduction;
 use App\Http\Middleware\CheckAnyRole;
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\RequireSecondFactor;
 use App\Mail\Transport\FileTransport;
 use App\Models\Role;
 use Carbon\CarbonImmutable;
@@ -56,11 +57,12 @@ class AppServiceProvider extends ServiceProvider
 
     protected function configureLivewire(): void
     {
-        // Re-check roles on every Livewire action, not only when the page is first loaded.
+        // Re-check roles and second factor on every Livewire action, not only when the page is first loaded.
         Livewire::addPersistentMiddleware([
             CheckRole::class,
             CheckAnyRole::class,
             BlockInProduction::class,
+            RequireSecondFactor::class,
         ]);
     }
 

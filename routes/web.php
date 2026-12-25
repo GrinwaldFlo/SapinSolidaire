@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcceptInvitationController;
+use App\Http\Controllers\SecondFactorController;
 use App\Livewire\Admin\AdminActionLogs;
 use App\Livewire\Admin\ChildrenMonitoring;
 use App\Livewire\Admin\CssShowcase;
@@ -40,6 +41,13 @@ Route::get('/cadeau/{token}', GiftRequestForm::class)->name('gift.form');
 Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::get('/invitation/{token}', [AcceptInvitationController::class, 'show'])->name('invitation.show');
     Route::post('/invitation/{token}', [AcceptInvitationController::class, 'store'])->name('invitation.store');
+});
+
+// Passkey or 2FA required for some roles (RequireSecondFactor middleware)
+Route::middleware('auth')->controller(SecondFactorController::class)->group(function () {
+    Route::get('/double-authentification', 'setup')->name('second-factor.setup');
+    Route::get('/double-authentification/confirmer', 'challenge')->name('second-factor.challenge');
+    Route::post('/double-authentification/code', 'code')->name('second-factor.code');
 });
 
 // Admin routes
