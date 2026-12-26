@@ -62,6 +62,7 @@ final class BrowserSession
      */
     public function go(string $path): self
     {
+        $this->assertNothingBlocked();
         $this->page->navigate($path);
         $this->trackFetches();
         Scenario::current()?->useBrowser($this);
@@ -282,6 +283,32 @@ final class BrowserSession
         rename($source, $target);
 
         return 'screenshots/'.basename($target);
+    }
+
+    /**
+     * The Content-Security-Policy must not block anything the application uses.
+     */
+    public function assertNothingBlocked(): void
+    {
+        expect($this->blockedByPolicy())->toBe([], 'Bloqué par la Content-Security-Policy');
+    }
+
+    /**
+     * What the Content-Security-Policy blocked on the current page since it was loaded.
+     *
+     * @return array<int, string>
+     */
+    public function blockedByPolicy(): array
+    {
+        return (array) $this->script(<<<'JS'
+            () => {
+                const observer = new ReportingObserver(() => {}, { types: ['csp-violation'], buffered: true });
+                observer.observe();
+                const reports = observer.takeRecords();
+                observer.disconnect();
+                return reports.map(({ body }) => `${body.effectiveDirective} : ${body.blockedURL} ${body.sample || ''} (${location.pathname})`);
+            }
+        JS);
     }
 
     private function trackFetches(): void

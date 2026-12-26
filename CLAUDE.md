@@ -86,6 +86,7 @@ Middleware aliases are registered in bootstrap/app.php:
 - role -> CheckRole
 - any.role -> CheckAnyRole
 - (global, no alias) EnsureSiteUnlocked: lock between two seasons, SITE_LOCKED in .env (config app.site_locked, SeasonService::isSiteLocked()). Always wins, even over an active season (getCurrentStatus() then ignores it). Only GET / HEAD of its ALLOWED_PATHS are served (home, scripts, /up); /cadeau/* redirects to home, everything else is 404 (admin, login, settings, Livewire updates), new routes included. Files of public/ (server-diag.php) and artisan commands / queue are not affected
+- (global, no alias) AddSecurityHeaders: security headers of every response (a header already set by a page is kept; HSTS on https only, HSTS_MAX_AGE), and on HTML pages the Content-Security-Policy built by App\Services\ContentSecurityPolicy. Inline <script> and on...="" attributes are blocked: put JavaScript in resources/js, use Alpine / wire:confirm (an onclick confirm would be skipped silently and the action run). A new external resource (font, image, script) must be added to the policy. The browser suite fails when the policy blocks something (BrowserSession::assertNothingBlocked, after each step and before leaving a page)
 - not.production -> BlockInProduction (404 when APP_ENV=production, whatever the role; for development pages)
 
 Access patterns:

@@ -198,11 +198,8 @@ server {
     access_log /var/log/nginx/sapin-solidaire-access.log;
     error_log /var/log/nginx/sapin-solidaire-error.log;
 
-    # Security headers
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # The security headers are sent by the application (see "Security Headers"): do not add them here,
+    # they would replace the stricter ones of some pages
 
     # Disable access to sensitive files
     location ~ /\.(?!well-known).* {
@@ -396,6 +393,21 @@ Then run `php artisan config:clear`. Only the home page stays available: the adm
 family forms are closed, even if a season is active. Scheduled commands and queued emails keep running.
 Set it back to `false` to create the next season. Files served directly by the web server
 (`server-diag.php`) are not affected.
+
+### Security Headers
+
+The application sends the security headers itself (Content-Security-Policy, Strict-Transport-Security, Referrer-Policy...).
+**On a server installed before this change**, remove the `add_header` lines (`X-Content-Type-Options`, `X-Frame-Options`,
+`X-XSS-Protection`, `Referrer-Policy`) from the Nginx site, then `sudo nginx -t && sudo systemctl reload nginx`. Check:
+```bash
+curl -sI https://your-domain.com/ | grep -iE "content-security|strict-transport|referrer|x-frame|x-content"
+```
+
+Each header must appear once. If `strict-transport-security` is missing, the application does not see the request as https:
+set `TRUSTED_PROXIES` (reverse proxy).
+
+Once a browser has visited the site in https, it refuses plain http for one year: keep the certificate valid. To go back
+to http, set `HSTS_MAX_AGE=0` first.
 
 ### Check The Swiss Post Address Service
 

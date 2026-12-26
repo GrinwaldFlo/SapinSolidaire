@@ -76,6 +76,7 @@ final class Scenario
 
         try {
             $result = $callback();
+            $this->browser?->assertNothingBlocked();
         } catch (Throwable $exception) {
             $this->recordStep($number, $title, $requirements, $startedAt, SystemTestJournal::STATUS_FAILED, $exception->getMessage(), $screenshot);
             $this->fail("Échec à l'étape {$number} : {$title}");

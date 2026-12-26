@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\BlockInProduction;
 use App\Http\Middleware\CheckAnyRole;
 use App\Http\Middleware\CheckRole;
@@ -17,6 +18,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // First, so that the answers of every other middleware get the headers
+        $middleware->prepend(AddSecurityHeaders::class);
         $middleware->append(EnsureSiteUnlocked::class);
         $middleware->web(append: [SetLocale::class, RequireSecondFactor::class]);
 

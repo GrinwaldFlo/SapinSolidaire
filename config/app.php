@@ -101,6 +101,13 @@ return [
     'local_timezone' => env('APP_LOCAL_TIMEZONE', 'Europe/Zurich'),
 
     /*
+    | Seconds during which the browsers only use https for this host, after a
+    | visit in https (Strict-Transport-Security). 0 makes them forget it.
+    */
+
+    'hsts_max_age' => (int) env('HSTS_MAX_AGE', 31536000),
+
+    /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
     |--------------------------------------------------------------------------
