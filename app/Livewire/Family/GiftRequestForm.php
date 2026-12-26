@@ -192,7 +192,6 @@ class GiftRequestForm extends Component
             $this->consecutiveYearsAccepted = ! Setting::isConsecutiveYearsLimitEnabled();
             $this->loadEligibilityRules();
             $this->giftSuggestions = Setting::getGiftSuggestions();
-            $this->proofOfHabitationEnabled = Setting::isProofOfHabitationEnabled();
             $this->familyFormMultiStepEnabled = Setting::isFamilyFormMultiStepEnabled();
 
             $hasRequest = $this->hasRequestForSeason();

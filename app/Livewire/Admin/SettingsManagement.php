@@ -67,10 +67,13 @@ class SettingsManagement extends Component
         sort($cities, SORT_STRING | SORT_FLAG_CASE);
 
         $invalidCities = [];
+        $cityWarning = '';
         foreach ($cities as $city) {
             $result = $addressValidationService->validateTown($city);
             if (! $result['Valide']) {
                 $invalidCities[] = "{$city}";
+            } elseif ($result['Message'] !== '') {
+                $cityWarning = ' '.$result['Message'];
             }
         }
 
@@ -100,7 +103,7 @@ class SettingsManagement extends Component
         Setting::setValue(Setting::PDF_STYLE, $this->pdfStyle);
         Setting::setValue(Setting::REGISTRATION_BLOCKED, $this->registrationBlocked ? '1' : '0');
 
-        session()->flash('message', 'Paramètres enregistrés avec succès.');
+        session()->flash('message', 'Paramètres enregistrés avec succès.'.$cityWarning);
 
         $this->redirectRoute('admin.dashboard');
     }

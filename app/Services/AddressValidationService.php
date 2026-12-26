@@ -19,6 +19,9 @@ class AddressValidationService
     /** Why the last call gave no usable answer (shown to the administrators, no family data), null when it did. */
     protected ?string $failureReason = null;
 
+    /** The last call got no answer from the service (network, credentials, service error or not configured). */
+    protected bool $unavailable = false;
+
     protected ?string $apiUser;
 
     protected ?string $apiPassword;
@@ -75,7 +78,7 @@ class AddressValidationService
     }
 
     /**
-     * Validate a Swiss address.
+     * Validate a Swiss town. Accepted when the service is unavailable, with a message unless it is not configured.
      *
      * @return array{Valide: bool, Message: string, FormatedAddress: array}
      */
@@ -87,8 +90,17 @@ class AddressValidationService
             return ['Valide' => false, 'Message' => 'Merci de remplir la ville', 'FormatedAddress' => []];
         }
 
+        // Service already found unavailable: not called again for each of the next towns (10 seconds each)
+        if ($this->unavailable) {
+            return $this->uncheckedTown();
+        }
+
         $verification = $this->buildingverification4('', '', '', $townname);
         Log::debug('Swiss Post buildingverification4 result', ['verification' => $verification]);
+        if ($this->unavailable) {
+            return $this->uncheckedTown();
+        }
+
         if (empty($verification)) {
             return ['Valide' => false, 'Message' => 'Erreur de réception', 'FormatedAddress' => []];
         }
@@ -112,6 +124,16 @@ class AddressValidationService
     }
 
     /**
+     * @return array{Valide: bool, Message: string, FormatedAddress: array}
+     */
+    protected function uncheckedTown(): array
+    {
+        $message = $this->failureReason === null ? '' : "Communes non vérifiées auprès de la Poste : {$this->failureReason}.";
+
+        return ['Valide' => true, 'Message' => $message, 'FormatedAddress' => []];
+    }
+
+    /**
      * Full house number of a verified address: Swiss Post returns the number
      * and its addition (e.g. 24 + A) in separate fields.
      */
@@ -131,9 +153,12 @@ class AddressValidationService
     public function buildingverification4(string $streetname, string $houseNo, string $zipcode, string $townname): array
     {
         $this->failureReason = null;
+        $this->unavailable = false;
 
         // The service is optional: without credentials, addresses are not checked
         if (blank($this->apiUser) || blank($this->apiPassword)) {
+            $this->unavailable = true;
+
             return [];
         }
 
@@ -148,6 +173,7 @@ class AddressValidationService
                 ]);
 
             if ($response->failed()) {
+                $this->unavailable = true;
                 $this->failureReason = $this->httpFailureReason($response->status());
                 Log::warning('Swiss Post buildingverification4 API error', [
                     'status' => $response->status(),
@@ -170,6 +196,7 @@ class AddressValidationService
 
             return $verification;
         } catch (\Exception $e) {
+            $this->unavailable = true;
             $this->failureReason = $this->connectionFailureReason($e);
             Log::warning('Swiss Post buildingverification4 API exception', [
                 'message' => $e->getMessage(),
@@ -203,10 +230,17 @@ class AddressValidationService
             $reason = $this->failureReason;
             $failedAt = LocalTime::format(now());
 
-            app(AdministratorMailer::class)->queueAlert(
-                fn () => new AddressCheckUnavailableAlertMail($reason, $failedAt, self::ALERT_INTERVAL_HOURS),
-                SentMailLog::PURPOSE_ADDRESS_CHECK_ALERT,
-            );
+            try {
+                app(AdministratorMailer::class)->queueAlert(
+                    fn () => new AddressCheckUnavailableAlertMail($reason, $failedAt, self::ALERT_INTERVAL_HOURS),
+                    SentMailLog::PURPOSE_ADDRESS_CHECK_ALERT,
+                );
+            } catch (\Throwable $e) {
+                // Not sent: the next failure tries again
+                Cache::forget(self::ALERT_KEY);
+
+                throw $e;
+            }
         } catch (\Throwable $e) {
             report($e);
         }

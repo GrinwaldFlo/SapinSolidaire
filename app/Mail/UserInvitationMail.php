@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Mail\Contracts\NotArchived;
 use App\Models\Setting;
 use App\Models\UserInvitation;
 use Illuminate\Bus\Queueable;
@@ -14,7 +15,7 @@ use Illuminate\Mail\Mailables\Envelope;
 /**
  * Invitation of a staff member. Encrypted in the queue: it holds the link creating the account.
  */
-class UserInvitationMail extends Mailable implements ShouldBeEncrypted, ShouldQueue
+class UserInvitationMail extends Mailable implements NotArchived, ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 

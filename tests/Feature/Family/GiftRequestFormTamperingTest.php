@@ -8,6 +8,8 @@ use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Services\AddressValidationService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -202,3 +204,54 @@ test('a child of another family cannot be changed through its id', function () {
 
     expect($this->victimChild->fresh()->first_name)->toBe('Lea');
 });
+
+test('a proof made mandatory while the form is open is asked at submit', function () {
+    Storage::fake('local');
+    Setting::setValue(Setting::FAMILY_FORM_MULTI_STEP_ENABLED, '1');
+    $component = Livewire::test(GiftRequestForm::class, ['token' => $this->attackerToken->token])
+        ->set('familyFormCurrentStep', 4);
+    Setting::setValue(Setting::PROOF_OF_HABITATION_ENABLED, '1');
+
+    submitCompleteFamilyForm($component);
+
+    expect(array_keys($component->get('fieldErrors')))->toBe(['proofOfHabitation'])
+        ->and(Family::where('email', 'attacker@example.com')->exists())->toBeFalse();
+    // The wizard shows the page where the proof is given
+    $component->assertSet('familyFormCurrentStep', 2)->assertSee('Justificatif');
+
+    $component->set('proofOfHabitation', UploadedFile::fake()->image('proof.jpg'))->call('submit');
+
+    expect(GiftRequest::whereNotNull('proof_of_habitation_path')->count())->toBe(1);
+});
+
+test('a proof no longer mandatory does not block the submission nor is it kept', function () {
+    Storage::fake('local');
+    Setting::setValue(Setting::PROOF_OF_HABITATION_ENABLED, '1');
+    $component = Livewire::test(GiftRequestForm::class, ['token' => $this->attackerToken->token]);
+    submitCompleteFamilyForm($component);
+    expect(array_keys($component->get('fieldErrors')))->toBe(['proofOfHabitation']);
+
+    $component->set('proofOfHabitation', UploadedFile::fake()->image('proof.jpg'));
+    Setting::setValue(Setting::PROOF_OF_HABITATION_ENABLED, '0');
+    $component->call('submit')->assertSet('submitted', true);
+
+    expect(GiftRequest::whereNotNull('proof_of_habitation_path')->count())->toBe(0);
+});
+
+test('the wizard stays on the same page when the proof requirement changes', function (string $before, string $after, int $step, int $expected) {
+    Setting::setValue(Setting::PROOF_OF_HABITATION_ENABLED, $before);
+    $component = Livewire::test(GiftRequestForm::class, ['token' => $this->attackerToken->token])
+        ->set('familyFormCurrentStep', $step);
+    Setting::setValue(Setting::PROOF_OF_HABITATION_ENABLED, $after);
+
+    // What submit() does first
+    (fn () => $this->loadEligibilityRules())->call($component->instance());
+
+    expect($component->instance()->familyFormCurrentStep)->toBe($expected);
+})->with([
+    'added, family page' => ['0', '1', 1, 1],
+    'added, anonymous page' => ['0', '1', 2, 3],
+    'added, summary' => ['0', '1', 4, 5],
+    'removed, proof page' => ['1', '0', 2, 2],
+    'removed, summary' => ['1', '0', 5, 4],
+]);

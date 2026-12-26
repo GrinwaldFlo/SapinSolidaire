@@ -253,6 +253,8 @@ trait HandlesGiftRequestShared
         $this->touchField('proofOfHabitation');
 
         if (! $this->proofOfHabitationEnabled) {
+            unset($this->fieldErrors['proofOfHabitation']);
+
             return;
         }
 
@@ -504,8 +506,8 @@ trait HandlesGiftRequestShared
     }
 
     /**
-     * Read the rules checked by validateCity() and validateChild() from the settings: when the form opens and
-     * again when it is submitted, as an admin may have changed them in between.
+     * Read the rules checked by validateCity(), validateChild() and validateProofOfHabitation() from the
+     * settings: when the form opens and again when it is submitted, as an admin may have changed them in between.
      */
     protected function loadEligibilityRules(): void
     {
@@ -514,6 +516,7 @@ trait HandlesGiftRequestShared
         $this->giftRestrictions = Setting::getGiftRestrictions();
         $this->giftsWithShoeSize = Setting::getGiftsWithShoeSize();
         $this->giftsWithSize = Setting::getGiftsWithSize();
+        $this->applyProofRequirement(Setting::isProofOfHabitationEnabled());
     }
 
     public function submit(): void
@@ -553,6 +556,10 @@ trait HandlesGiftRequestShared
         $this->validateProofFile();
 
         if ($this->fieldErrors !== []) {
+            if (isset($this->fieldErrors['proofOfHabitation'])) {
+                $this->goToProofStep();
+            }
+
             return;
         }
 

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AdminActionLog;
 use App\Models\User;
+use App\Services\UserSessions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -17,7 +18,7 @@ class ResetSecondFactor extends Command
 
     protected $description = 'Supprime les clés d\'accès et la 2FA d\'un utilisateur ayant perdu son appareil';
 
-    public function handle(): int
+    public function handle(UserSessions $sessions): int
     {
         $user = User::whereRaw('LOWER(email) = ?', [Str::lower(trim((string) $this->argument('email')))])->first();
 
@@ -33,24 +34,21 @@ class ResetSecondFactor extends Command
             return Command::FAILURE;
         }
 
-        DB::transaction(function () use ($user): void {
+        DB::transaction(function () use ($user, $sessions): void {
             $user->passkeys()->delete();
             $user->forceFill([
                 'two_factor_secret' => null,
                 'two_factor_recovery_codes' => null,
                 'two_factor_confirmed_at' => null,
-                'remember_token' => null,
             ])->save();
 
             // The lost device may still be logged in
-            if (config('session.driver') === 'database') {
-                DB::connection(config('session.connection'))->table(config('session.table'))->where('user_id', $user->getKey())->delete();
-            }
+            $sessions->revokeAll($user);
 
             AdminActionLog::record(AdminActionLog::ACTION_SECOND_FACTOR_RESET, "Clés d'accès et 2FA supprimées (commande serveur) : {$user->email}");
         });
 
-        $this->info('Fait. La personne est déconnectée et devra ajouter une clé d\'accès ou la 2FA à sa prochaine connexion.');
+        $this->info('Fait. La personne est déconnectée de tous ses appareils et devra ajouter une clé d\'accès ou la 2FA à sa prochaine connexion.');
 
         return Command::SUCCESS;
     }

@@ -6,10 +6,12 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\UserInvitationService;
 use Database\Seeders\RoleSeeder;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
+use Livewire\Features\SupportFileUploads\GenerateSignedUploadUrl;
 use Tests\Support\FakeAuthenticator;
 
 beforeEach(function () {
@@ -107,8 +109,8 @@ test('the password alone of an account with a passkey gives access to nothing, n
     foreach (Route::getRoutes()->getRoutesByName() as $name => $route) {
         $allowed = ['home', 'logout', 'second-factor.challenge', 'second-factor.code', 'passkey.confirm-options', 'passkey.confirm'];
 
-        // Family form, scripts and Livewire updates (checked with the route of the page, see below)
-        if (in_array($name, [...$allowed, 'gift.form'], true) || str_ends_with($name, 'livewire.update')
+        // Family form with its uploads (signed URLs), scripts and Livewire updates (checked with the route of the page, see below)
+        if (in_array($name, [...$allowed, 'gift.form', 'livewire.upload-file', 'livewire.preview-file'], true) || str_ends_with($name, 'livewire.update')
             || ! in_array('web', $route->gatherMiddleware(), true)) {
             continue;
         }
@@ -192,10 +194,7 @@ test('an invited organizer has to set it up right after creating the account', f
 });
 
 test('the command resets the second factor of a lost device', function () {
-    config(['session.driver' => 'database']);
     addPasskey($admin = staff(Role::ADMIN, withTwoFactor: false), $this->authenticator);
-    DB::table('sessions')->insert(['id' => 'lost-device', 'user_id' => $admin->id, 'payload' => '', 'last_activity' => time()]);
-    DB::table('sessions')->insert(['id' => 'other-user', 'user_id' => staff(Role::ADMIN)->id, 'payload' => '', 'last_activity' => time()]);
 
     $this->artisan('users:reset-second-factor', ['email' => 'unknown@example.com'])->assertFailed();
     $this->artisan('users:reset-second-factor', ['email' => $admin->email])->expectsConfirmation("Supprimer les clés d'accès et la 2FA de {$admin->name} ({$admin->email}) ?", 'no')->assertFailed();
@@ -204,6 +203,64 @@ test('the command resets the second factor of a lost device', function () {
     $this->artisan('users:reset-second-factor', ['email' => $admin->email])->expectsConfirmation("Supprimer les clés d'accès et la 2FA de {$admin->name} ({$admin->email}) ?", 'yes')->assertSuccessful();
 
     expect($admin->fresh()->hasSecondFactor())->toBeFalse()
-        ->and(DB::table('sessions')->pluck('id'))->not->toContain('lost-device')->toContain('other-user')
         ->and(AdminActionLog::where('action_type', AdminActionLog::ACTION_SECOND_FACTOR_RESET)->count())->toBe(1);
+});
+
+function resetSecondFactor(User $user): void
+{
+    test()->artisan('users:reset-second-factor', ['email' => $user->email])
+        ->expectsConfirmation("Supprimer les clés d'accès et la 2FA de {$user->name} ({$user->email}) ?", 'yes')
+        ->assertSuccessful();
+}
+
+test('the reset closes the sessions already open, whatever the session driver', function () {
+    passwordLogin($admin = staff(Role::ADMIN));
+    $this->get(route('second-factor.setup'))->assertOk();
+
+    resetSecondFactor($admin);
+    auth()->forgetGuards();
+
+    // The setup pages would let the lost device add its own passkey
+    $this->get(route('second-factor.setup'))->assertRedirect(route('login'));
+    $this->assertGuest();
+
+    // The person logs in again normally
+    passwordLogin($admin);
+    auth()->forgetGuards();
+    $this->get(route('second-factor.setup'))->assertOk();
+});
+
+test('the reset refuses the background requests of the lost device', function () {
+    passwordLogin($admin = staff(Role::ADMIN));
+    resetSecondFactor($admin);
+    auth()->forgetGuards();
+
+    $this->withSession(['auth.password_confirmed_at' => time()])
+        ->getJson(route('passkey.registration-options'))->assertUnauthorized();
+});
+
+test('the reset of a user leaves the sessions of the others open', function () {
+    passwordLogin(staff(Role::ADMIN));
+    resetSecondFactor(staff(Role::ADMIN));
+    auth()->forgetGuards();
+
+    $this->get(route('second-factor.setup'))->assertOk();
+});
+
+test('the reset cancels "remember me"', function () {
+    $admin = staff(Role::ADMIN);
+    $admin->forceFill(['remember_token' => 'token'])->save();
+
+    resetSecondFactor($admin);
+
+    expect($admin->fresh()->remember_token)->toBeNull();
+});
+
+test('a proof can be uploaded in the family form without the second factor, with a signed URL only', function () {
+    Storage::fake('tmp-for-tests');
+    $this->actingAs(staff(Role::ORGANIZER, withTwoFactor: true));
+
+    $this->postJson(route('livewire.upload-file'))->assertUnauthorized();
+    $this->post(app(GenerateSignedUploadUrl::class)->forLocal(), ['files' => [UploadedFile::fake()->image('proof.jpg')]], ['Accept' => 'application/json'])
+        ->assertOk()->assertJsonCount(1, 'paths');
 });

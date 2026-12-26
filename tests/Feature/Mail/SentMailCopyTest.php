@@ -2,6 +2,7 @@
 
 use App\Listeners\StoreSentMailCopy;
 use App\Mail\FinalRejectionMail;
+use App\Mail\UserInvitationMail;
 use App\Services\Imap\ImapClient;
 use App\Services\Imap\ImapConnector;
 use App\Services\Imap\ImapException;
@@ -317,4 +318,15 @@ test('quoted credentials escape quotes and backslashes', function () {
     $client->login('user@example.com', 'pa"ss\\word');
 
     expect(imapCommandsSent($server))->toBe("A0001 LOGIN \"user@example.com\" \"pa\\\"ss\\\\word\"\r\n");
+});
+
+test('a staff invitation is sent but never copied, its link creates an account', function () {
+    enableImapCopy();
+    $connector = Mockery::mock(ImapConnector::class);
+    $connector->shouldNotReceive('connect');
+    app()->instance(ImapConnector::class, $connector);
+
+    Mail::to('new@example.com')->sendNow(new UserInvitationMail('https://example.com/invitation/secret', 'Admin'));
+
+    expect(app('mailer')->getSymfonyTransport()->messages())->toHaveCount(1);
 });

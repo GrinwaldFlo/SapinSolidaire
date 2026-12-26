@@ -4,6 +4,7 @@ use App\Http\Middleware\AddSecurityHeaders;
 use App\Http\Middleware\BlockInProduction;
 use App\Http\Middleware\CheckAnyRole;
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\EnsureSessionNotRevoked;
 use App\Http\Middleware\EnsureSiteUnlocked;
 use App\Http\Middleware\RequireSecondFactor;
 use App\Http\Middleware\SetLocale;
@@ -21,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // First, so that the answers of every other middleware get the headers
         $middleware->prepend(AddSecurityHeaders::class);
         $middleware->append(EnsureSiteUnlocked::class);
-        $middleware->web(append: [SetLocale::class, RequireSecondFactor::class]);
+        $middleware->web(append: [SetLocale::class, EnsureSessionNotRevoked::class, RequireSecondFactor::class]);
 
         $middleware->alias([
             'role' => CheckRole::class,

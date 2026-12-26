@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Admin\SettingsManagement;
 use App\Livewire\Family\GiftRequestForm;
 use App\Mail\AddressCheckUnavailableAlertMail;
 use App\Models\EmailToken;
@@ -140,4 +141,52 @@ test('the alert gives the local time', function () {
     checkAddress();
 
     Mail::assertQueued(AddressCheckUnavailableAlertMail::class, fn ($mail) => $mail->failedAt === '25.12.2026 18:29');
+});
+
+test('an alert that could not be queued is tried again at the next failure', function () {
+    refuseConnection('cURL error 6: Could not resolve host');
+    Mail::shouldReceive('to')->twice()->andThrow(new RuntimeException('Queue down'));
+
+    checkAddress();
+    checkAddress();
+
+    expect(Cache::has(AddressValidationService::ALERT_KEY))->toBeFalse();
+});
+
+function saveTowns(string $towns)
+{
+    return Livewire::actingAs(User::admins()->sole())->test(SettingsManagement::class)
+        ->set('siteName', 'Nouveau nom')
+        ->set('allowedCities', $towns)
+        ->call('save');
+}
+
+test('the settings are saved with unchecked towns when Swiss Post is unavailable, asked only once', function () {
+    $calls = 0;
+    Http::fake(function () use (&$calls) {
+        $calls++;
+        throw new ConnectionException('cURL error 60: SSL certificate problem');
+    });
+
+    saveTowns('Lausanne, Morges, Renens')->assertHasNoErrors()
+        ->assertSessionHas('message', fn (string $message): bool => str_contains($message, 'Communes non vérifiées'));
+
+    Setting::clearCache();
+    expect(Setting::getAllowedCities())->toBe(['Lausanne', 'Morges', 'Renens'])
+        ->and(Setting::getSiteName())->toBe('Nouveau nom')
+        ->and($calls)->toBe(1);
+});
+
+test('the settings are saved without warning when Swiss Post is not configured', function () {
+    Http::fake();
+    config(['services.swisspost.api_user' => null, 'services.swisspost.api_psw' => null]);
+
+    saveTowns('Lausanne')->assertHasNoErrors()
+        ->assertSessionHas('message', 'Paramètres enregistrés avec succès.');
+});
+
+test('a town without any result is still refused when Swiss Post answers', function () {
+    Http::fake(['*' => Http::response([])]);
+
+    saveTowns('Nullepart')->assertHasErrors('allowedCities');
 });

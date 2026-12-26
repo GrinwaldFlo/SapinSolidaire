@@ -15,8 +15,9 @@ class RequireSecondFactor
 {
     /**
      * Always open. The Livewire update route is checked again with the route of the page (persistent middleware).
+     * Upload and preview (proof of the family form) only accept signed URLs, given by a page already open.
      */
-    private const PUBLIC_ROUTES = ['home', 'gift.form', 'logout', '*livewire.update'];
+    private const PUBLIC_ROUTES = ['home', 'gift.form', 'logout', '*livewire.update', 'livewire.upload-file', 'livewire.preview-file'];
 
     /**
      * Account having a passkey or 2FA, not proved in this session (password only, "remember me").
