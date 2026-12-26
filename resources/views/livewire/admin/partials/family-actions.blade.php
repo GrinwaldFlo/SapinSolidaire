@@ -5,6 +5,7 @@
     $excludeConfirm = $actionRequest && ! $isFinalRequest && $actionRequest->childrenWithPrintedCard()->isNotEmpty()
         ? 'Exclure définitivement cette famille ? Ses cartes cadeau déjà imprimées seront annulées et ses numéros réutilisés.'
         : 'Exclure définitivement cette famille ?';
+    $deleteConfirm = "Supprimer définitivement la famille {$family->full_name} ? Ses demandes de toutes les saisons, ses enfants, ses liens d'accès et ses justificatifs seront effacés. Cette action est irréversible.";
 @endphp
 @php
     $reasonKey = \App\Livewire\Admin\FamilyManagement::exclusionReasonKey($family->id);
@@ -28,6 +29,9 @@
         @endif
         @if(! $isExcluded || ($actionRequest && ! $isFinalRequest))
             <option value="exclude">Exclure la famille</option>
+        @endif
+        @if($canDelete)
+            <option value="delete">Supprimer définitivement la famille</option>
         @endif
     </select>
     @if(!empty($predefinedRejectionMessages))
@@ -54,6 +58,11 @@
             <x-admin.printed-cards-warning :request="$actionRequest" />
         </div>
     @endif
+    @if($canDelete && $actionRequest)
+        <div x-show="action === 'delete'">
+            <x-admin.printed-cards-warning :request="$actionRequest" effect="La suppression effacera aussi ces enfants" />
+        </div>
+    @endif
     @error($reasonKey)
         <p class="field-error">{{ $message }}</p>
     @enderror
@@ -61,6 +70,7 @@
         type="button"
         x-on:click="
             if (action === 'exclude' && !confirm(@js($excludeConfirm))) { return; }
+            @if($canDelete) if (action === 'delete' && !confirm(@js($deleteConfirm))) { return; } @endif
             $wire.applyAction('{{ $family->id }}', action).then((applied) => { if (applied) { action = ''; } });
         "
         class="btn-gray btn-sm"

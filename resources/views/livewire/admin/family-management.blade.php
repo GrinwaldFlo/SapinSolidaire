@@ -1,6 +1,10 @@
 <div class="space-y-6">
     <h1 class="section-title">Gestion des familles</h1>
 
+    @if($deletionMessage)
+        <div class="{{ $deletionIncomplete ? 'notice-warning' : 'notice-success' }}" role="status">{{ $deletionMessage }}</div>
+    @endif
+
     <div class="card-sm">
         <div class="flex flex-wrap gap-4 items-end">
             <div>
