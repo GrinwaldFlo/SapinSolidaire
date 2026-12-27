@@ -12,7 +12,7 @@
     </div>
     @endif
     @if(!$activeSeason)
-    <h1 class="section-title">Envoi des confirmations</h1>
+    <h1 class="section-title">Convocations</h1>
     <div class="notice-warning"> Aucune saison n'est actuellement active.
     </div>
     @else
@@ -29,7 +29,7 @@
         <h1 class="section-title">
             <button type="button" class="collapsible-toggle" x-on:click="open = !open" x-bind:aria-expanded="open.toString()" aria-controls="confirmation-actions">
                 <svg class="collapsible-chevron" x-bind:class="open && 'collapsible-chevron--open'" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                <span>Envoi des confirmations</span>
+                <span>Convocations</span>
             </button>
         </h1>
         <div id="confirmation-actions" class="collapsible-body" x-show="open" x-cloak>
@@ -51,7 +51,6 @@
                 @endunless
             </div>
             <p class="text-muted">📧 <strong>{{ $familyCount }} famille(s) avec cadeaux prêts</strong> (imprimés ou reçus) : l'e-mail de confirmation leur donne leur créneau de retrait.</p>
-            <p class="field-help">Page actualisée automatiquement toutes les {{ \App\Livewire\Admin\SendConfirmations::REFRESH_SECONDS }} secondes.</p>
             @if($confirmationsSent)
             <p class="field-help">Des e-mails de confirmation ont déjà été envoyés : les créneaux ne peuvent plus être recalculés. Les nouvelles familles reçoivent un créneau libre à l'ouverture de la page.</p>
             @endif
@@ -76,7 +75,10 @@
     {{-- The show / hide choice of the families that picked up their gifts is kept in the browser, per user --}}
     <div class="space-y-2" x-data="{ showGiven: $persist(true).as('confirmations-show-given-{{ auth()->id() }}') }">
         <div class="section-header">
-            <h2 class="section-title">Liste des familles</h2>
+            <div class="action-bar">
+                <h2 class="section-title">Liste des familles</h2>
+                <p class="field-help">Page actualisée automatiquement toutes les {{ \App\Livewire\Admin\SendConfirmations::REFRESH_SECONDS }} secondes.</p>
+            </div>
             @if($givenFamiliesCount > 0)
             <label class="checkbox-option">
                 <input type="checkbox" class="checkbox-input" x-model="showGiven">

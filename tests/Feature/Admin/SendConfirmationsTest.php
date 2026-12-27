@@ -272,6 +272,7 @@ test('sending the emails asks for a confirmation, warning about a new send once 
 test('the page refreshes itself and picks up the gifts handed over in the meantime', function () {
     $component = Livewire::test(SendConfirmations::class)
         ->assertSeeHtml('wire:poll.'.SendConfirmations::REFRESH_SECONDS.'s="refreshList"')
+        ->assertSeeInOrder(['Convocations', 'Liste des familles', 'Page actualisée automatiquement toutes les '.SendConfirmations::REFRESH_SECONDS.' secondes.'])
         ->assertSet('familyCount', 3);
 
     // Reception hands over Bernard's gift meanwhile

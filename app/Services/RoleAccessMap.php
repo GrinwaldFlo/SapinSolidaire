@@ -32,7 +32,7 @@ class RoleAccessMap
         'admin.validation' => 'Validation cadeaux',
         'admin.labels' => 'Cartes',
         'admin.reception' => 'Réception',
-        'admin.confirmations' => 'Confirmations',
+        'admin.confirmations' => 'Convocations',
         'admin.delivery' => 'Remise',
         'admin.monitoring' => 'Suivi enfants',
         'admin.families' => 'Familles',

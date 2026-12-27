@@ -206,8 +206,8 @@ final class StaffActor
      */
     public function openConfirmationActions(): self
     {
-        $this->open('/admin/confirmations', 'Envoi des confirmations')
-            ->browser->clickButton('Envoi des confirmations')
+        $this->open('/admin/confirmations', 'Convocations')
+            ->browser->clickButton('Convocations')
             ->see('famille(s) avec cadeaux prêts');
 
         return $this;

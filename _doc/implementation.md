@@ -277,7 +277,7 @@ L'interface affiche une liste complète de tous les enfants pour surveiller leur
 
 **Note** : Cette page est la seule qui dispose d'un sélecteur de saison. Toutes les autres pages affichent par défaut la saison active.
 
-### Envoi des confirmations de réception
+### Convocations (envoi des confirmations de réception)
 
 **Accessible par** : Organisateur
 

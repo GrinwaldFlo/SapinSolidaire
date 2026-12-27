@@ -47,7 +47,7 @@
 
                     @can('organize')
                     <flux:sidebar.item icon="envelope" :href="route('admin.confirmations')" :current="request()->routeIs('admin.confirmations')" wire:navigate>
-                        Confirmations
+                        Convocations
                     </flux:sidebar.item>
                     @endcan
 
