@@ -142,7 +142,7 @@ L'équipe Sapin Solidaire
 
 ### 5. Cadeaux prêts (confirmation de réception et créneau)
 
-**Déclencheur** : Un organisateur envoie les confirmations aux familles dont les cadeaux sont imprimés ou reçus (page `/admin/confirmations` ; un cadeau imprimé pas encore réceptionné est considéré comme reçu)
+**Déclencheur** : Un organisateur envoie les confirmations aux familles dont les cadeaux sont imprimés ou reçus (page `/admin/convocations` ; un cadeau imprimé pas encore réceptionné est considéré comme reçu)
 
 **Destinataire** : La famille (un seul e-mail par famille, et non par enfant)
 

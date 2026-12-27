@@ -539,7 +539,7 @@ it('LIM-12 : accès aux pages selon les rôles', function () {
         $organizer->open('/admin/familles', 'Gestion des familles')
             ->open('/admin/cartes', 'Génération des cartes')
             ->open('/admin/suivi', 'Suivi des enfants')
-            ->open('/admin/confirmations', 'Convocations');
+            ->open('/admin/convocations', 'Convocations');
         foreach (['/admin/reception', '/admin/remise', '/admin/saisons', '/admin/parametres', '/admin/utilisateurs'] as $path) {
             $organizer->browser->go($path)->see('403');
         }
@@ -573,7 +573,7 @@ it('LIM-13 : créneaux insuffisants et recalcul', function () {
     });
 
     $scenario->step('La page des confirmations avertit que les créneaux ne suffisent pas', ['EXI-CON-01', 'EXI-CON-02'], function () use ($admin, $first, $second) {
-        $admin->open('/admin/confirmations', 'Convocations')
+        $admin->open('/admin/convocations', 'Convocations')
             ->browser->see("Il n'y a pas assez de créneaux")
             ->see('Capacité totale : 1')
             ->see('Non assigné');

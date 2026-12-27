@@ -25,7 +25,7 @@ L'email doit contenir les informations suivantes:
 
 ## Nouvelle implémentation
 
-Page: `/admin/confirmations`
+Page: `/admin/convocations`
 
 Il n'y a actuellement pas de gestion de créneaux pour que les familles aillent chercher leurs cadeaux. Il faut donc répartire les familles sur plusieurs jours dans certaines plage horaire.
 Il est important d'inviter les familles, et pas les enfants. Une famille avec plusieurs enfants occupera un seul élement de créneau.
@@ -59,7 +59,7 @@ Téléphone : {TelResp}
 
 ### Nouveau comportement
 
-Dans la page `/admin/confirmations`
+Dans la page `/admin/convocations`
 
 - Appliquer automatiquement un créneau aux familles qui n'en n'ont pas
 - En tout temps, afficher la liste des familles avec le nombre d'enfant, la date de récéption, l'heure de début et de fin de créneau.

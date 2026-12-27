@@ -208,7 +208,7 @@ it('déroule une saison complète sans incident', function () {
     });
 
     $scenario->step("L'organisateur envoie les confirmations : créneaux attribués automatiquement", ['EXI-CON-01', 'EXI-CON-03', 'EXI-CON-04'], function () use ($admin, $alpha, $beta, $scenario) {
-        $admin->open('/admin/confirmations', 'Liste des familles')
+        $admin->open('/admin/convocations', 'Liste des familles')
             ->browser->see($alpha->fullName())->see($beta->fullName())->see('14:00 - 14:30')
             ->dontSee('pas assez de créneaux')
             ->clickButton('Convocations')

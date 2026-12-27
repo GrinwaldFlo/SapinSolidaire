@@ -281,7 +281,7 @@ L'interface affiche une liste complète de tous les enfants pour surveiller leur
 
 **Accessible par** : Organisateur
 
-**Page** : `/admin/confirmations`
+**Page** : `/admin/convocations`
 
 Cette interface permet de notifier les familles de la réception de leurs cadeaux et de gérer les créneaux de récupération.
 
