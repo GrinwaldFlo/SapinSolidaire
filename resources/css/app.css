@@ -539,6 +539,20 @@ select:focus[data-flux-control] {
         @apply ml-2;
     }
 
+    /* Passkey button with its separator and error message, under the login form */
+    .passkey-block {
+        @apply flex flex-col gap-6;
+    }
+
+    /* List of the passkeys of an account: one bordered line per passkey */
+    .passkey-list {
+        @apply divide-y divide-gray-200 dark:divide-zinc-700 border border-gray-200 dark:border-zinc-700 rounded-lg;
+    }
+
+    .passkey-item {
+        @apply flex items-center justify-between gap-4 p-4;
+    }
+
     /* Checkbox of a selectable list */
     .checkbox-input {
         @apply w-4 h-4 cursor-pointer accent-green-600 dark:accent-green-500 disabled:cursor-not-allowed;

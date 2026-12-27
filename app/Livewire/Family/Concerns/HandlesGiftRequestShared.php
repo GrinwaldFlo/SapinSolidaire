@@ -11,10 +11,12 @@ use App\Models\Setting;
 use App\Services\AddressValidationService;
 use App\Services\GiftKeywordMatcher;
 use App\Services\PhoneValidationService;
+use App\Services\ProofOfHabitationPurger;
 use App\Services\RegistrationFunnel;
 use App\Services\SeasonService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 trait HandlesGiftRequestShared
 {
@@ -152,7 +154,7 @@ trait HandlesGiftRequestShared
             foreach (array_keys($rules) as $field) {
                 unset($this->fieldErrors[$field]);
             }
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $failingFields = $e->errors();
             foreach (array_keys($rules) as $field) {
                 if (isset($failingFields[$field])) {
@@ -251,6 +253,8 @@ trait HandlesGiftRequestShared
         $this->touchField('proofOfHabitation');
 
         if (! $this->proofOfHabitationEnabled) {
+            unset($this->fieldErrors['proofOfHabitation']);
+
             return;
         }
 
@@ -297,7 +301,7 @@ trait HandlesGiftRequestShared
                 'proofOfHabitation.max' => 'Le fichier ne doit pas dépasser 10 Mo.',
             ]);
             unset($this->fieldErrors['proofOfHabitation']);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->fieldErrors['proofOfHabitation'] = $e->errors()['proofOfHabitation'] ?? ['Le fichier n\'est pas valide.'];
         }
     }
@@ -501,6 +505,20 @@ trait HandlesGiftRequestShared
         return false;
     }
 
+    /**
+     * Read the rules checked by validateCity(), validateChild() and validateProofOfHabitation() from the
+     * settings: when the form opens and again when it is submitted, as an admin may have changed them in between.
+     */
+    protected function loadEligibilityRules(): void
+    {
+        $this->maxChildAge = Setting::getMaxChildAge();
+        $this->allowedCities = Setting::getAllowedCities();
+        $this->giftRestrictions = Setting::getGiftRestrictions();
+        $this->giftsWithShoeSize = Setting::getGiftsWithShoeSize();
+        $this->giftsWithSize = Setting::getGiftsWithSize();
+        $this->applyProofRequirement(Setting::isProofOfHabitationEnabled());
+    }
+
     public function submit(): void
     {
         // mount() leaves tokenValid false for an invalid token or an inactive season
@@ -522,6 +540,7 @@ trait HandlesGiftRequestShared
             return;
         }
 
+        $this->loadEligibilityRules();
         $this->hasAttemptedSubmit = true;
         $this->recordFunnelStep(RegistrationFunnelCounter::STEP_SUBMIT_ATTEMPTED);
 
@@ -537,6 +556,10 @@ trait HandlesGiftRequestShared
         $this->validateProofFile();
 
         if ($this->fieldErrors !== []) {
+            if (isset($this->fieldErrors['proofOfHabitation'])) {
+                $this->goToProofStep();
+            }
+
             return;
         }
 
@@ -547,7 +570,7 @@ trait HandlesGiftRequestShared
         $oldProofPath = null;
         if ($this->proofOfHabitation) {
             $oldProofPath = $proofPath;
-            $proofPath = $this->proofOfHabitation->store('proof-of-habitation', 'local');
+            $proofPath = $this->proofOfHabitation->store(ProofOfHabitationPurger::DIRECTORY, 'local');
         }
 
         $submissionAction = FamilySubmissionLog::ACTION_CREATED;

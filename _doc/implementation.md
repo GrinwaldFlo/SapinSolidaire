@@ -88,7 +88,7 @@ L'application disposera d'une interface de configuration accessible par les admi
 11. Une fois tous les champs complétés, la famille peut soumettre sa demande
 12. Le système effectue une validation complète :
 - Vérification que le numéro de téléphone est valide en utilisant la bibliothèque `libphonenumber` (giggsey/libphonenumber-for-php). Le numéro est stocké au format E.164
-- Validation de l'adresse via l'API Swiss Post Address Database. Si l'API n'est pas disponible, l'adresse est acceptée sans un avertissement. Si la validation échoue, un message invite la famille à corriger son adresse
+- Validation de l'adresse via l'API Swiss Post Address Database. Si l'API n'est pas disponible, l'adresse est acceptée sans avertissement pour la famille et les administrateurs reçoivent un e-mail d'alerte (au maximum un par 24 heures). Si la validation échoue, un message invite la famille à corriger son adresse
 - Vérification que tous les champs obligatoires sont remplis
 13. Les données de la famille sont sauvegardées en base de données
 14. Les données de chaque enfant sont sauvegardées avec :
@@ -146,10 +146,10 @@ Une page dédiée "Gestion des cadeaux" permet de gérer:
 
 ### Inscription du personnel
 
-- Les membres du personnel se rendent sur `/admin` pour s'inscrire
-- Les nouveaux utilisateurs reçoivent le rôle **Visiteur** par défaut (aucune permission)
-- Un **Admin** doit modifier manuellement le rôle des nouveaux utilisateurs
-- **Exception** : Le tout premier compte créé devient automatiquement **Admin**
+- Il n'y a pas d'inscription publique : un **Admin** invite chaque personne depuis la page Utilisateurs, avec son adresse e-mail et ses rôles
+- La personne reçoit un lien valable 7 jours et une seule fois, où elle choisit son nom et son mot de passe
+- Le premier **Admin** est créé sur le serveur avec `php artisan users:create-admin`
+- Le dernier **Admin** ne peut ni perdre son rôle, ni supprimer son compte
 
 ### Gestion des saisons
 
@@ -277,11 +277,11 @@ L'interface affiche une liste complète de tous les enfants pour surveiller leur
 
 **Note** : Cette page est la seule qui dispose d'un sélecteur de saison. Toutes les autres pages affichent par défaut la saison active.
 
-### Envoi des confirmations de réception
+### Convocations (envoi des confirmations de réception)
 
 **Accessible par** : Organisateur
 
-**Page** : `/admin/confirmations`
+**Page** : `/admin/convocations`
 
 Cette interface permet de notifier les familles de la réception de leurs cadeaux et de gérer les créneaux de récupération.
 

@@ -32,6 +32,10 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-SAI-05 | La page d'accueil affiche l'agenda de la saison : ouverture, clôture des inscriptions et plages de retrait des cadeaux. |
 | EXI-SAI-06 | Après la date limite de modification, aucun lien ne peut être demandé et une famille inscrite consulte sa demande sans pouvoir la modifier. |
 | EXI-SAI-07 | L'administrateur peut bloquer les inscriptions avec un motif : les familles voient le motif et le formulaire passe en lecture seule. |
+| EXI-SAI-09 | Entre deux saisons, le site peut être verrouillé (`SITE_LOCKED=true` dans `.env`) : seule la page d'accueil reste disponible, avec son message habituel ; l'administration, la connexion et les formulaires des familles sont inaccessibles. Le verrou l'emporte même si une saison est active. |
+| EXI-SAI-10 | Un lien d'accès ne peut être demandé que pendant une saison active, même par une requête envoyée sans passer par le formulaire. |
+| EXI-SAI-11 | Les justificatifs de domicile sont supprimés automatiquement à partir du 7e jour après la fin de leur saison, même si le site est verrouillé ; les demandes et les PDF générés sont conservés. |
+| EXI-SAI-12 | Un justificatif de domicile ne peut être ouvert que pendant sa saison (saison active), quel que soit le rôle. |
 | EXI-SAI-08 | Quand le nombre maximum de cadeaux de la saison est atteint, une nouvelle famille ne peut plus s'inscrire ; une famille inscrite peut modifier sa demande sans ajouter d'enfant. Les enfants refusés ne comptent pas. |
 
 ## Lien d'accès
@@ -59,7 +63,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-FOR-01 | L'adresse e-mail est affichée mais non modifiable ; les données d'une famille connue sont préremplies et une demande existante s'ouvre en modification. |
 | EXI-FOR-02 | Prénom, nom, rue, numéro, code postal, ville et téléphone de la famille sont obligatoires. |
 | EXI-FOR-03 | Le téléphone doit être un numéro suisse valide ; il est enregistré au format E.164. |
-| EXI-FOR-04 | L'adresse est vérifiée avec l'API de la Poste suisse ; une adresse inconnue est refusée avec un message. |
+| EXI-FOR-04 | L'adresse est vérifiée avec l'API de la Poste suisse ; une adresse inconnue est refusée avec un message. Si la Poste ne répond pas, l'adresse est acceptée sans message pour la famille et les administrateurs sont alertés par e-mail (au maximum une fois par 24 heures). |
 | EXI-FOR-05 | Si le paramètre est activé, un justificatif de domicile (image ou PDF, 10 Mo au plus) est obligatoire. |
 | EXI-FOR-06 | Pour chaque enfant : prénom, genre, année de naissance et cadeau (suggestion ou texte libre) sont obligatoires ; l'enfant ne dépasse pas l'âge maximum ; deux enfants identiques (prénom, année, genre) sont refusés. |
 | EXI-FOR-07 | La taille et la pointure ne sont demandées que pour certains cadeaux (mots-clés configurables) : pointure pour les chaussures, taille pour les cadeaux qui en ont besoin ; elles sont alors obligatoires. |
@@ -156,7 +160,15 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-ROL-04 | La réception et la remise des cadeaux sont réservées à l'accueil (`reception`) et à l'administrateur. |
 | EXI-ROL-05 | La validation des familles est ouverte au validateur de familles (`validateFamily`), au validateur et à l'administrateur ; la validation des cadeaux au validateur et à l'administrateur. |
 | EXI-ROL-06 | L'organisateur, poste à responsabilité, a accès à la gestion des familles (en plus des cartes, du suivi et des confirmations), mais pas aux pages réservées à l'administrateur. |
-| EXI-ROL-03 | Le premier compte créé devient administrateur ; les suivants sont visiteurs. |
+| EXI-ROL-07 | Les outils de développement (Dev Tools, CSS Showcase) n'existent pas en production (APP_ENV=production) : page introuvable et actions refusées, même pour l'administrateur. |
+| EXI-ROL-03 | Il n'y a pas d'inscription publique : un compte est créé depuis l'invitation d'un administrateur, qui choisit l'adresse e-mail et les rôles. Le lien est valable 7 jours et une seule fois ; il peut être renvoyé (l'ancien lien ne fonctionne plus) ou révoqué. |
+| EXI-ROL-08 | Le premier administrateur est créé par une commande sur le serveur. Le dernier administrateur ne peut ni perdre son rôle, ni supprimer son compte. |
+| EXI-ROL-09 | Tout utilisateur peut ajouter des clés d'accès (passkeys) dans ses paramètres, après confirmation de son mot de passe, puis se connecter avec elles sans mot de passe. L'appareil vérifie toujours l'empreinte, le visage ou le code. Une clé supprimée ne permet plus de se connecter. |
+| EXI-ROL-10 | L'administrateur et l'organisateur se connectent avec une clé d'accès ou un code de double authentification. Sans l'un ni l'autre, ils ne peuvent qu'en ajouter un ; s'ils en ont un, leur mot de passe seul ne donne accès à aucune page, pas même aux paramètres. En cas de perte de l'appareil, une commande sur le serveur le réinitialise. |
+| EXI-ROL-13 | Le code de double authentification vient d'une application d'authentification ou d'un e-mail, au choix de l'utilisateur. Le code reçu par e-mail est valable 10 minutes, une seule fois, et le nombre d'essais et d'envois est limité. |
+| EXI-ROL-14 | Une fois un code accepté, l'appareil (navigateur) est mémorisé : seul le mot de passe y est demandé pendant les 90 jours suivant chaque connexion. L'utilisateur voit ses appareils dans ses paramètres et peut les oublier ; ils le sont tous après un changement ou une réinitialisation du mot de passe. |
+| EXI-ROL-11 | Le journal des actions admin enregistre chaque connexion (utilisateur, date, méthode, adresse IP) et chaque changement de rôles (auteur, utilisateur concerné, rôles ajoutés et retirés). |
+| EXI-ROL-12 | Les pages envoient des en-têtes de sécurité : le navigateur refuse tout script ajouté dans une page, l'affichage du site dans un autre site et, après une visite en https, toute connexion non chiffrée. |
 
 ## Paramètres
 

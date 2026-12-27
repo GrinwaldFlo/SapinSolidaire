@@ -24,6 +24,8 @@
         <!-- Queued jobs go to a dedicated queue, ignored by a running "queue:listen" -->
         <env name="QUEUE_CONNECTION" value="database" force="true"/>
         <env name="DB_QUEUE" value="system-tests" force="true"/>
+        <!-- The lock is switched on by its own test only -->
+        <env name="SITE_LOCKED" value="false" force="true"/>
         <env name="SESSION_DRIVER" value="file" force="true"/>
         <env name="SESSION_SECURE_COOKIE" value="false" force="true"/>
         <env name="BCRYPT_ROUNDS" value="4" force="true"/>

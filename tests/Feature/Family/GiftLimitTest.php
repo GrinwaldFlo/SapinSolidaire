@@ -12,6 +12,7 @@ use App\Models\Season;
 use App\Models\Setting;
 use App\Models\User;
 use App\Services\CustomText;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -255,7 +256,7 @@ test('gift limit message does not replace the manual block message', function ()
 test('gift limit cannot be changed from the client', function () {
     Livewire::test(GiftRequestForm::class, ['token' => $this->registeredToken->token])
         ->set('giftLimitMessage', null);
-})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+})->throws(CannotUpdateLockedPropertyException::class);
 
 test('admin can set the maximum number of gifts of a season', function () {
     Role::firstOrCreate(['name' => Role::ADMIN]);

@@ -8,6 +8,7 @@ use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
+use App\Services\FamilyDeletionService;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 use Livewire\WithPagination;
@@ -39,6 +40,11 @@ class FamilyManagement extends Component
      * @var array<string, string> Exclusion reason being typed, keyed by family id
      */
     public array $exclusionReasons = [];
+
+    /** Result of the last deletion, shown above the list as the family is no longer in it. */
+    public string $deletionMessage = '';
+
+    public bool $deletionIncomplete = false;
 
     public function mount(): void
     {
@@ -88,9 +94,12 @@ class FamilyManagement extends Component
      */
     public function applyAction(string $familyId, string $action = ''): bool
     {
+        $this->deletionMessage = '';
+
         return match ($action) {
             'reset_pending' => $this->resetToPending($familyId),
             'exclude' => $this->excludeFamily($familyId, (string) ($this->exclusionReasons[$familyId] ?? '')),
+            'delete' => $this->deleteFamily($familyId),
             default => false,
         };
     }
@@ -205,6 +214,34 @@ class FamilyManagement extends Component
         return true;
     }
 
+    /**
+     * Permanently delete the family and its requests of every season. Admin only: the page is also open to
+     * the organizers.
+     */
+    private function deleteFamily(string $familyId): bool
+    {
+        abort_unless((bool) auth()->user()?->isAdmin(), 403);
+
+        $family = Family::find($familyId);
+
+        if (! $family) {
+            return false;
+        }
+
+        $failedFiles = app(FamilyDeletionService::class)->delete($family);
+        unset($this->exclusionReasons[$familyId]);
+
+        AdminActionLog::record(AdminActionLog::ACTION_FAMILY_DELETED, 'Famille supprimée: '.$family->full_name);
+
+        $this->deletionIncomplete = $failedFiles !== [];
+        $this->deletionMessage = "La famille {$family->full_name} et toutes ses demandes ont été supprimées.";
+        if ($this->deletionIncomplete) {
+            $this->deletionMessage .= ' Ces fichiers n\'ont pas pu être supprimés : '.implode(', ', $failedFiles);
+        }
+
+        return true;
+    }
+
     private function logAction(string $type, string $description, Family $family, ?GiftRequest $request): void
     {
         AdminActionLog::record($type, $description, $family->id, $request?->id);
@@ -245,6 +282,7 @@ class FamilyManagement extends Component
 
         return view('livewire.admin.family-management', [
             'families' => $query->orderBy($this->sortBy, $this->sortDirection)->paginate(200),
+            'canDelete' => (bool) auth()->user()?->isAdmin(),
             'statuses' => GiftRequest::statusLabels(),
         ]);
     }

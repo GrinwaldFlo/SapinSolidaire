@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\EmailToken;
+use App\Models\TrustedDevice;
 use Illuminate\Console\Command;
 
 class CleanExpiredTokens extends Command
@@ -19,7 +20,7 @@ class CleanExpiredTokens extends Command
      *
      * @var string
      */
-    protected $description = 'Clean up expired email tokens';
+    protected $description = 'Clean up expired email tokens and trusted devices';
 
     /**
      * Execute the console command.
@@ -29,6 +30,10 @@ class CleanExpiredTokens extends Command
         $count = EmailToken::cleanExpired();
 
         $this->info("Cleaned up {$count} expired token(s).");
+
+        $count = TrustedDevice::cleanExpired();
+
+        $this->info("Cleaned up {$count} expired trusted device(s).");
 
         return Command::SUCCESS;
     }

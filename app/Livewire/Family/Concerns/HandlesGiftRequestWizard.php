@@ -6,6 +6,8 @@ use App\Models\RegistrationFunnelCounter;
 
 trait HandlesGiftRequestWizard
 {
+    private const PROOF_STEP = 2;
+
     public function nextFamilyFormStep(): void
     {
         $this->hasAttemptedSubmit = true;
@@ -73,6 +75,38 @@ trait HandlesGiftRequestWizard
         $this->familyFormCurrentStep = 1;
     }
 
+    /**
+     * Requirement changed by an admin while the form is open: the proof page appears or disappears, the family
+     * stays on the page it was on.
+     */
+    protected function applyProofRequirement(bool $enabled): void
+    {
+        if ($enabled === $this->proofOfHabitationEnabled) {
+            return;
+        }
+
+        if ($enabled && $this->familyFormCurrentStep >= self::PROOF_STEP) {
+            $this->familyFormCurrentStep++;
+        } elseif (! $enabled) {
+            // A file no longer asked for is not kept
+            $this->proofOfHabitation = null;
+
+            if ($this->familyFormCurrentStep > self::PROOF_STEP) {
+                $this->familyFormCurrentStep--;
+            }
+        }
+
+        $this->proofOfHabitationEnabled = $enabled;
+    }
+
+    /**
+     * Show the page of the missing or refused proof (its field is not on the summary).
+     */
+    protected function goToProofStep(): void
+    {
+        $this->familyFormCurrentStep = self::PROOF_STEP;
+    }
+
     public function goToFamilyFormChildStep(int $index): void
     {
         if ($index < 0 || $index >= count($this->children)) {
@@ -102,7 +136,7 @@ trait HandlesGiftRequestWizard
 
     public function isFamilyFormOnProofStep(): bool
     {
-        return $this->proofOfHabitationEnabled && $this->familyFormCurrentStep === 2;
+        return $this->proofOfHabitationEnabled && $this->familyFormCurrentStep === self::PROOF_STEP;
     }
 
     public function isFamilyFormOnAnonymousStep(): bool

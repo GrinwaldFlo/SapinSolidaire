@@ -3,6 +3,7 @@
 namespace App\Mail;
 
 use App\Models\Setting;
+use App\Support\LocalTime;
 use DateTimeInterface;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -21,7 +22,8 @@ class AccessLinkFloodAlertMail extends Mailable implements ShouldQueue
     public function __construct(
         public int $requestCount,
         public int $windowMinutes,
-        public DateTimeInterface $blockedUntil,
+        // Not public: a public property would replace the formatted value given to the view
+        protected DateTimeInterface $blockedUntil,
     ) {}
 
     public function envelope(): Envelope
@@ -40,7 +42,7 @@ class AccessLinkFloodAlertMail extends Mailable implements ShouldQueue
                 'siteName' => Setting::getSiteName(),
                 'requestCount' => $this->requestCount,
                 'windowMinutes' => $this->windowMinutes,
-                'blockedUntil' => $this->blockedUntil->format('d.m.Y H:i'),
+                'blockedUntil' => LocalTime::format($this->blockedUntil),
             ],
         );
     }

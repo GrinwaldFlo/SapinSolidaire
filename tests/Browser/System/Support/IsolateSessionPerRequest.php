@@ -5,6 +5,7 @@ namespace Tests\Browser\System\Support;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -20,7 +21,15 @@ final class IsolateSessionPerRequest
     {
         app('session')->forgetDrivers();
         app()->forgetInstance('session.store');
+        // The redirector keeps the session of the first request: the page requested by one tab (url.intended)
+        // would open in another one. Same instance kept, other services hold it.
+        app('redirect')->setSession(app('session.store'));
         Auth::forgetGuards();
+
+        // Routes keep their controller, and Fortify's 2FA controller the guard of the first login
+        foreach (Route::getRoutes() as $route) {
+            $route->flushController();
+        }
 
         return $next($request);
     }

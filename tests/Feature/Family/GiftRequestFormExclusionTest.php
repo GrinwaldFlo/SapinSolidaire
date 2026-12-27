@@ -8,6 +8,7 @@ use App\Models\Season;
 use App\Models\Setting;
 use App\Services\CustomText;
 use App\Services\FamilyDuplicateService;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -99,7 +100,7 @@ test('permanent rejection flag cannot be changed from the client', function () {
 
     Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
         ->set('isPermanentlyRejected', false);
-})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+})->throws(CannotUpdateLockedPropertyException::class);
 
 test('merging duplicates takes the exclusion of the removed family when chosen', function () {
     $this->family->exclude('Motif');

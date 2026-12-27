@@ -8,6 +8,7 @@ use App\Models\Season;
 use App\Models\SentMailLog;
 use App\Models\User;
 use App\Services\AccessLinkRequestGuard;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -101,3 +102,14 @@ test('home page shows the limit error and sends no link when blocked', function 
 
     Mail::assertNotQueued(AccessLinkMail::class);
 });
+
+test('the flood alert shows the end of the block in local time', function (string $utc, string $local) {
+    // Serialized like in the queue
+    $mail = unserialize(serialize(new AccessLinkFloodAlertMail(61, 10, Carbon::parse($utc, 'UTC'))));
+
+    $mail->assertSeeInHtml($local);
+    $mail->assertSeeInText($local);
+})->with([
+    'winter' => ['2026-12-25 17:29:14', '25.12.2026 18:29'],
+    'summer' => ['2026-07-01 17:29:14', '01.07.2026 19:29'],
+]);

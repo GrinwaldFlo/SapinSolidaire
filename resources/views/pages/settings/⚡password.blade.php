@@ -1,6 +1,7 @@
 <?php
 
 use App\Concerns\PasswordValidationRules;
+use App\Services\TrustedDevices;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +17,7 @@ new class extends Component {
     /**
      * Update the password for the currently authenticated user.
      */
-    public function updatePassword(): void
+    public function updatePassword(TrustedDevices $trustedDevices): void
     {
         try {
             $validated = $this->validate([
@@ -32,6 +33,7 @@ new class extends Component {
         Auth::user()->update([
             'password' => $validated['password'],
         ]);
+        $trustedDevices->forgetAll(Auth::user());
 
         $this->reset('current_password', 'password', 'password_confirmation');
 

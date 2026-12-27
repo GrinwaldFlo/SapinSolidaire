@@ -49,11 +49,14 @@
             </div>
         </form>
 
-        @if (Route::has('register'))
-            <div class="space-x-1 text-sm text-center rtl:space-x-reverse text-zinc-600 dark:text-zinc-400">
-                <span>{{ __('Don\'t have an account?') }}</span>
-                <flux:link :href="route('register')" wire:navigate>{{ __('Sign up') }}</flux:link>
-            </div>
-        @endif
+        <div x-data="passkeyLogin" x-show="supported" x-cloak class="passkey-block">
+            <flux:separator :text="__('or')" />
+
+            <flux:button type="button" icon="finger-print" class="w-full" x-on:click="login" x-bind:disabled="busy" data-test="passkey-login-button">
+                {{ __('Log in with a passkey') }}
+            </flux:button>
+
+            <x-passkey-error />
+        </div>
     </div>
 </x-layouts::auth>

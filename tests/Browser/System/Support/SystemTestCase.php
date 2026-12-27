@@ -4,10 +4,12 @@ namespace Tests\Browser\System\Support;
 
 use App\SystemTests\SystemTestCleaner;
 use App\SystemTests\SystemTestGuard;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
-use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -31,10 +33,14 @@ abstract class SystemTestCase extends TestCase
         SystemTestGuard::ensurePrepared();
         SystemTestGuard::ensureSafeMailing();
         $this->registerUploadRoute();
-        $this->app->make(HttpKernel::class)->prependMiddleware(IsolateSessionPerRequest::class);
+        $this->app->make(HttpKernel::class)
+            ->prependMiddleware(IsolateSessionPerRequest::class)
+            ->prependMiddleware(KeepSlowResponseConnection::class);
 
         // Every family of the run requests its link from 127.0.0.1: the per-IP and flood limits
         // would block the next ones (the per-email limit stays active, see LIM-04)
+        // The test admin logs in many times a minute
+        RateLimiter::for('two-factor', fn () => Limit::none());
         config(['mail.access_link_limits.per_ip_max' => 1000, 'mail.access_link_limits.flood_max' => 1000]);
     }
 
@@ -56,6 +62,6 @@ abstract class SystemTestCase extends TestCase
             SystemTestCleaner::rememberTemporaryUpload(FileUploadConfiguration::disk(), $path);
 
             return ['path' => TemporaryUploadedFile::signPath(str_replace(FileUploadConfiguration::path('/'), '', $path))];
-        })->middleware('web')->withoutMiddleware(ValidateCsrfToken::class);
+        })->middleware('web')->withoutMiddleware(PreventRequestForgery::class);
     }
 }

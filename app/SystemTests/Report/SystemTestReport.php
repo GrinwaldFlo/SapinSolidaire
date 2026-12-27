@@ -5,6 +5,7 @@ namespace App\SystemTests\Report;
 use App\SystemTests\SystemTestJournal;
 use App\SystemTests\SystemTestPaths;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -240,7 +241,7 @@ class SystemTestReport
                 $mail = json_decode((string) file_get_contents($file), true) ?: [];
 
                 return [
-                    'sent_at' => isset($mail['sent_at']) ? \Illuminate\Support\Carbon::parse($mail['sent_at'])->setTimezone(config('app.local_timezone', 'Europe/Zurich')) : null,
+                    'sent_at' => isset($mail['sent_at']) ? Carbon::parse($mail['sent_at'])->setTimezone(config('app.local_timezone', 'Europe/Zurich')) : null,
                     'to' => implode(', ', $mail['to'] ?? []),
                     'subject' => $mail['subject'] ?? '',
                     'text' => $mail['text'] ?? '',

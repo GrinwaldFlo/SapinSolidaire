@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\AcceptInvitationController;
+use App\Http\Controllers\EmailCodeLoginController;
+use App\Http\Controllers\SecondFactorController;
 use App\Livewire\Admin\AdminActionLogs;
 use App\Livewire\Admin\ChildrenMonitoring;
 use App\Livewire\Admin\CssShowcase;
@@ -28,12 +31,33 @@ use App\Livewire\Family\Home;
 use App\Models\GeneratedPdf;
 use App\Models\GiftRequest;
 use App\Models\Role;
+use App\Models\Season;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
 // Family routes (public)
 Route::get('/', Home::class)->name('home');
 Route::get('/cadeau/{token}', GiftRequestForm::class)->name('gift.form');
+
+// Staff invitation link (public registration does not exist)
+Route::middleware(['guest', 'throttle:20,1'])->group(function () {
+    Route::get('/invitation/{token}', [AcceptInvitationController::class, 'show'])->name('invitation.show');
+    Route::post('/invitation/{token}', [AcceptInvitationController::class, 'store'])->name('invitation.store');
+});
+
+// 2FA code by email, once the password is accepted
+Route::middleware(['guest', 'throttle:30,1'])->controller(EmailCodeLoginController::class)->group(function () {
+    Route::get('/connexion/code-email', 'show')->name('email-code.show');
+    Route::post('/connexion/code-email', 'store')->name('email-code.store');
+    Route::post('/connexion/code-email/envoyer', 'send')->name('email-code.send');
+});
+
+// Passkey or 2FA required for some roles (RequireSecondFactor middleware)
+Route::middleware('auth')->controller(SecondFactorController::class)->group(function () {
+    Route::get('/double-authentification', 'setup')->name('second-factor.setup');
+    Route::get('/double-authentification/confirmer', 'challenge')->name('second-factor.challenge');
+    Route::post('/double-authentification/code', 'code')->name('second-factor.code');
+});
 
 // Admin routes
 Route::prefix('admin')->middleware(['auth'])->group(function () {
@@ -73,7 +97,7 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         ->name('admin.monitoring');
 
     // Send confirmations - Organizer or Admin
-    Route::get('/confirmations', SendConfirmations::class)
+    Route::get('/convocations', SendConfirmations::class)
         ->middleware('any.role:'.Role::ORGANIZER.','.Role::ADMIN)
         ->name('admin.confirmations');
 
@@ -87,8 +111,10 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         ->middleware('any.role:'.Role::ORGANIZER.','.Role::ADMIN)
         ->name('admin.registration-funnel');
 
-    // Proof of habitation image - Family validator, Validator or Admin
+    // Proof of habitation image, active season only - Family validator, Validator or Admin
     Route::get('/justificatif/{giftRequest}', function (GiftRequest $giftRequest) {
+        abort_unless($giftRequest->season_id === Season::getActive()?->id, 404);
+
         if (! $giftRequest->proof_of_habitation_path || ! Storage::disk('local')->exists($giftRequest->proof_of_habitation_path)) {
             abort(404);
         }
@@ -126,8 +152,11 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
         Route::get('/journal-mails', SentMailsLog::class)->name('admin.mail-logs');
         Route::get('/journal-actions-admin', AdminActionLogs::class)->name('admin.admin-action-logs');
         Route::get('/journal-demandes-familles', FamilySubmissionLogs::class)->name('admin.family-submission-logs');
-        Route::get('/dev-tools', DevTools::class)->name('admin.dev-tools');
-        Route::get('/css-showcase', CssShowcase::class)->name('admin.css-showcase');
+
+        Route::middleware('not.production')->group(function () {
+            Route::get('/dev-tools', DevTools::class)->name('admin.dev-tools');
+            Route::get('/css-showcase', CssShowcase::class)->name('admin.css-showcase');
+        });
     });
 });
 

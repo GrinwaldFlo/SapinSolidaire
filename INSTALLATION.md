@@ -1,15 +1,15 @@
 # SapinSolidaire - Production Installation Guide
 
-A Laravel 12 + Livewire application for managing Christmas gift donations to families in need.
+A Laravel 13 + Livewire application for managing Christmas gift donations to families in need.
 
 ## System Requirements
 
 ### Server
 
 - **OS**: Linux (Ubuntu 22.04+ recommended), or CentOS 8+
-- **PHP**: 8.2 or higher (8.3+ recommended)
+- **PHP**: 8.4 or higher
 - **Composer**: 2.2 or higher
-- **Node.js**: 18.x or 20.x
+- **Node.js**: 22.12 or higher
 - **npm**: 9.x or higher
 
 ### Databases
@@ -49,11 +49,11 @@ Before starting, ensure you have:
 sudo apt update && sudo apt upgrade -y
 
 # Install PHP and extensions
-sudo apt install -y php8.3 php8.3-cli php8.3-fpm php8.3-pgsql php8.3-mbstring \
-  php8.3-xml php8.3-curl php8.3-zip php8.3-bcmath php8.3-gd php8.3-intl
+sudo apt install -y php8.4 php8.4-cli php8.4-fpm php8.4-pgsql php8.4-mbstring \
+  php8.4-xml php8.4-curl php8.4-zip php8.4-bcmath php8.4-gd php8.4-intl
 
 # Install Node.js and npm
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 
 # Install Composer
@@ -95,7 +95,7 @@ php artisan optimize:clear
 
 ```bash
 # Install Node dependencies
-npm install --production
+npm ci --omit=dev
 
 # Build assets for production
 npm run build
@@ -198,11 +198,8 @@ server {
     access_log /var/log/nginx/sapin-solidaire-access.log;
     error_log /var/log/nginx/sapin-solidaire-error.log;
 
-    # Security headers
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "SAMEORIGIN" always;
-    add_header X-XSS-Protection "1; mode=block" always;
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    # The security headers are sent by the application (see "Security Headers"): do not add them here,
+    # they would replace the stricter ones of some pages
 
     # Disable access to sensitive files
     location ~ /\.(?!well-known).* {
@@ -211,7 +208,7 @@ server {
     }
 
     location ~ \.php$ {
-        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.4-fpm.sock;
         fastcgi_index index.php;
         fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
         include fastcgi_params;
@@ -337,20 +334,11 @@ php artisan config:clear
 php artisan route:clear
 php artisan view:clear
 
-# Create first admin user
-php artisan tinker
-# In Tinker console:
-# use App\Models\User;
-# use App\Models\Role;
-# $user = User::firstOrCreate(
-#     ['email' => 'admin@example.com'],
-#     ['name' => 'Admin', 'password' => 'change-this-password-now']
-# );
-# $user->syncRoles([Role::ADMIN]);
-# exit
+# Create the first admin user (asks for name, email and password)
+php artisan users:create-admin
 ```
 
-Access the application at `https://your-domain.com/admin` and change the admin password.
+Log in at `https://your-domain.com/login`, then invite the other users from the Users page: there is no public registration.
 
 ---
 
@@ -394,6 +382,68 @@ php artisan tinker
 # Check counts: GiftRequest::count(), Family::count(), etc.
 ```
 
+### Lock The Site Between Two Seasons
+
+In `.env`:
+```env
+SITE_LOCKED=true
+```
+
+Then run `php artisan config:clear`. Only the home page stays available: the administration, the login and the
+family forms are closed, even if a season is active. Scheduled commands and queued emails keep running.
+Set it back to `false` to create the next season. Files served directly by the web server
+(`server-diag.php`) are not affected.
+
+### Security Headers
+
+The application sends the security headers itself (Content-Security-Policy, Strict-Transport-Security, Referrer-Policy...).
+**On a server installed before this change**, remove the `add_header` lines (`X-Content-Type-Options`, `X-Frame-Options`,
+`X-XSS-Protection`, `Referrer-Policy`) from the Nginx site, then `sudo nginx -t && sudo systemctl reload nginx`. Check:
+```bash
+curl -sI https://your-domain.com/ | grep -iE "content-security|strict-transport|referrer|x-frame|x-content"
+```
+
+Each header must appear once. If `strict-transport-security` is missing, the application does not see the request as https:
+set `TRUSTED_PROXIES` (reverse proxy).
+
+Once a browser has visited the site in https, it refuses plain http for one year: keep the certificate valid. To go back
+to http, set `HSTS_MAX_AGE=0` first.
+
+### Check The Swiss Post Address Service
+
+When Swiss Post cannot be reached, or the server does not trust its certificate, addresses are accepted **without being
+checked**. The admins get an alert email (at most one every 24 hours) and the details are in
+`storage/logs/laravel.log`. After an installation or an update, check that it answers:
+```bash
+sudo -u www-data php artisan tinker --execute="dump(app(App\\Services\\AddressValidationService::class)->buildingverification4('Place Pestalozzi', '1', '1400', 'Yverdon-les-Bains'));"
+```
+
+The address details must be shown. If the result is empty and the log says `cURL error 60`, update the certificates:
+`sudo apt install --reinstall ca-certificates`.
+
+### Lost Passkey Or Phone
+
+Admins and organizers must log in with a passkey or a 2FA code. A person who lost the device (and the recovery codes)
+is reset on the server, after checking who is asking:
+```bash
+sudo -u www-data php artisan users:reset-second-factor person@example.com
+```
+
+### Passkeys
+
+`APP_URL` must be the exact address used by the staff (`https://`, same host): passkeys are tied to it. After a change of
+domain, the users log in with their password and create their passkeys again.
+
+### Deletion Of The Proofs Of Habitation
+
+The scheduler (Step 10) deletes the proofs of habitation every night at 03:30, from the 7th day after the last day
+of their season. This is permanent and includes every past season. To list what would be deleted, without deleting:
+```bash
+sudo -u www-data php artisan proofs:purge --dry-run
+```
+
+Copies in backups are not deleted: limit how long the backups are kept.
+
 ### Backup Database
 
 ```bash
@@ -413,7 +463,7 @@ APP_DEBUG=true
 
 Then restart PHP-FPM:
 ```bash
-sudo systemctl restart php8.3-fpm
+sudo systemctl restart php8.4-fpm
 ```
 
 ---

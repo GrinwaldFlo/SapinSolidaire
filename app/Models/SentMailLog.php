@@ -26,7 +26,13 @@ class SentMailLog extends Model
 
     public const PURPOSE_REQUEST_COMPLETE = 'Demande complète (cartes imprimées)';
 
+    public const PURPOSE_USER_INVITATION = 'Invitation utilisateur';
+
+    public const PURPOSE_EMAIL_CODE = 'Code de connexion';
+
     public const PURPOSE_ACCESS_LINK_FLOOD_ALERT = 'Alerte : demandes de liens bloquées';
+
+    public const PURPOSE_ADDRESS_CHECK_ALERT = 'Alerte : adresses non vérifiées par la Poste';
 
     /**
      * @var array<int, string>

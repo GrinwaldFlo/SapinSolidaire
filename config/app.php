@@ -56,6 +56,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Site Lock
+    |--------------------------------------------------------------------------
+    |
+    | Lock between two seasons: only the home page is available, everything
+    | else (administration, login, family forms) is closed. It always wins,
+    | even when a season is active. See EnsureSiteUnlocked.
+    |
+    */
+
+    'site_locked' => filter_var(env('SITE_LOCKED', false), FILTER_VALIDATE_BOOLEAN),
+
+    /*
+    |--------------------------------------------------------------------------
     | Trusted Proxies
     |--------------------------------------------------------------------------
     |
@@ -86,6 +99,13 @@ return [
     */
 
     'local_timezone' => env('APP_LOCAL_TIMEZONE', 'Europe/Zurich'),
+
+    /*
+    | Seconds during which the browsers only use https for this host, after a
+    | visit in https (Strict-Transport-Security). 0 makes them forget it.
+    */
+
+    'hsts_max_age' => (int) env('HSTS_MAX_AGE', 31536000),
 
     /*
     |--------------------------------------------------------------------------

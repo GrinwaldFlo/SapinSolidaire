@@ -6,6 +6,7 @@ use App\Models\EmailToken;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Services\AddressValidationService;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -112,7 +113,7 @@ test('multi step mode shows a notice and disabled fields for a child that cannot
 });
 
 /** Opens the wizard on the page of the first child (no proof of habitation: step 3). */
-function wizardOnFirstChildPage(EmailToken $emailToken): \Livewire\Features\SupportTesting\Testable
+function wizardOnFirstChildPage(EmailToken $emailToken): Testable
 {
     Setting::setValue(Setting::FAMILY_FORM_MULTI_STEP_ENABLED, '1');
 

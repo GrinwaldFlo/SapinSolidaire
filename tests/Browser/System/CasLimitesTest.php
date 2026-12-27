@@ -5,10 +5,14 @@ use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
 use App\Models\FamilyDuplicateDismissal;
+use App\Models\GeneratedPdf;
 use App\Models\GiftRequest;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Support\Facades\RateLimiter;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Browser\System\Support\BrowserSession;
 use Tests\Browser\System\Support\FamilyActor;
 use Tests\Browser\System\Support\Mailbox;
@@ -204,7 +208,7 @@ it('LIM-04 : limites et expiration des liens d\'accès', function () {
     $scenario->step('Plus tard, une nouvelle demande renvoie le même lien, valable 4 jours à partir de cette demande', ['EXI-LIE-03'], function () use ($family, $actor) {
         $firstLink = Mailbox::latestFor($family->email)->formLink();
         config(['mail.rate_limit_seconds' => 1]);
-        Illuminate\Support\Facades\RateLimiter::clear('email-request:'.$family->email);
+        RateLimiter::clear('email-request:'.$family->email);
 
         $actor->requestAccessLink();
         expect(Mailbox::countFor($family->email))->toBe(2)
@@ -485,7 +489,7 @@ it('LIM-11 : réimpression des cartes et retour arrière de la distribution', fu
         $admin->printLabels(3);
         expect($family->request()->children->pluck('code', 'first_name')->all())->toEqual($codes)
             ->and(Mailbox::for($family->email)->filter(fn ($mail) => str_contains($mail->subject, 'complète')))->toHaveCount(1)
-            ->and(App\Models\GeneratedPdf::where('season_id', Season::getActive()->id)->count())->toBe(2);
+            ->and(GeneratedPdf::where('season_id', Season::getActive()->id)->count())->toBe(2);
     });
 
     $scenario->step("Ines est réceptionnée, puis l'administrateur annule la réception depuis le suivi", ['EXI-SUI-01', 'EXI-SUI-02'], function () use ($admin, $family) {
@@ -535,7 +539,7 @@ it('LIM-12 : accès aux pages selon les rôles', function () {
         $organizer->open('/admin/familles', 'Gestion des familles')
             ->open('/admin/cartes', 'Génération des cartes')
             ->open('/admin/suivi', 'Suivi des enfants')
-            ->open('/admin/confirmations', 'Envoi des confirmations');
+            ->open('/admin/convocations', 'Convocations');
         foreach (['/admin/reception', '/admin/remise', '/admin/saisons', '/admin/parametres', '/admin/utilisateurs'] as $path) {
             $organizer->browser->go($path)->see('403');
         }
@@ -569,7 +573,7 @@ it('LIM-13 : créneaux insuffisants et recalcul', function () {
     });
 
     $scenario->step('La page des confirmations avertit que les créneaux ne suffisent pas', ['EXI-CON-01', 'EXI-CON-02'], function () use ($admin, $first, $second) {
-        $admin->open('/admin/confirmations', 'Envoi des confirmations')
+        $admin->open('/admin/convocations', 'Convocations')
             ->browser->see("Il n'y a pas assez de créneaux")
             ->see('Capacité totale : 1')
             ->see('Non assigné');
@@ -831,6 +835,133 @@ it('LIM-17 : la famille modifie sa demande pendant la validation des cadeaux', f
         $admin->validateFamily($family)->validateAllChildren($family);
 
         expect(StaffActor::childStatuses($family))->toEqual(['Léo' => Child::STATUS_VALIDATED, 'Zoé' => Child::STATUS_VALIDATED]);
+    });
+
+    $scenario->finish();
+});
+
+it('LIM-18 : site verrouillé entre deux saisons', function () {
+    $scenario = Scenario::start('LIM-18', 'Site verrouillé entre deux saisons',
+        "Le site est verrouillé alors qu'une saison est encore active : l'accueil invite à revenir plus tard, "
+        .'un administrateur déjà connecté perd l\'accès et une famille est renvoyée à l\'accueil. Le site est ensuite rouvert.', EDGE_CASES_GROUP);
+    $family = TestFamily::make('lim18-verrou', 'Nora', 'Sapintest-Verrou', [TestChild::girl('Lina', 7, 'Puzzle')]);
+
+    $admin = $scenario->step('Une saison est active et un administrateur est connecté', [], function () {
+        TestSeason::createActive('LIM-18');
+
+        return StaffActor::admin()->open('/admin/familles', 'Gestion des familles');
+    });
+
+    $scenario->step("Site verrouillé : l'accueil invite à revenir plus tard et ne propose pas de lien", ['EXI-SAI-09'], function () {
+        config(['app.site_locked' => true]);
+
+        BrowserSession::open('/')->see('À bientôt')->dontSee("Recevoir le lien d'accès");
+    });
+
+    $scenario->step("L'administration et la connexion sont inaccessibles, même pour l'administrateur connecté", ['EXI-SAI-09'], function () use ($admin) {
+        foreach (['/admin', '/admin/familles', '/login', '/dashboard', '/settings/profile'] as $path) {
+            $admin->browser->go($path)->see('404')->dontSee('Gestion des familles')->dontSee('Se connecter');
+        }
+    });
+
+    $scenario->step("Le lien d'une famille renvoie à l'accueil", ['EXI-SAI-09'], function () use ($family) {
+        $token = EmailToken::createForEmail($family->email);
+
+        BrowserSession::open('/cadeau/'.$token->token)->see('À bientôt');
+    });
+
+    $scenario->step("Site rouvert : l'administrateur retrouve l'administration et l'accueil son formulaire", ['EXI-SAI-09'], function () use ($admin) {
+        config(['app.site_locked' => false]);
+
+        $admin->open('/admin/familles', 'Gestion des familles');
+        BrowserSession::open('/')->see("Recevoir le lien d'accès");
+    });
+
+    $scenario->finish();
+});
+
+it("LIM-19 : invitation d'un membre de l'équipe", function () {
+    $scenario = Scenario::start('LIM-19', "Invitation d'un membre de l'équipe",
+        "Aucune inscription publique : l'administrateur invite une personne avec le rôle d'accueil, elle crée son compte depuis l'e-mail "
+        .'et accède aux seules pages de son rôle. Le lien ne fonctionne plus ensuite.', EDGE_CASES_GROUP);
+    $email = 'lim19-accueil@'.config('system_tests.email_domain');
+
+    $scenario->step("La page d'inscription n'existe pas", ['EXI-ROL-03'], function () {
+        BrowserSession::open('/register')->see('404');
+    });
+
+    $scenario->step("L'administrateur invite la personne avec le rôle d'accueil", ['EXI-ROL-03'], function () use ($email) {
+        TestSeason::createActive('LIM-19');
+        StaffActor::admin()->open('/admin/utilisateurs', 'Inviter un utilisateur')
+            ->browser->fill('#invitation-email', $email)
+            ->check('.checkbox-option input[value="'.Role::RECEPTION.'"]')
+            ->clickButton("Envoyer l'invitation")
+            ->see("Invitation envoyée à {$email}");
+    }, screenshot: false);
+
+    $path = $scenario->step("La personne reçoit l'e-mail et crée son compte", ['EXI-ROL-03'], function () use ($email) {
+        $url = collect(Mailbox::latestFor($email, 'Invitation')->links)->first(fn (string $link): bool => str_contains($link, '/invitation/'));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+
+        $browser = BrowserSession::open($path);
+        $browser->see('Créer votre compte')
+            ->fill('[name="name"]', 'Test lim19')
+            ->fill('[name="password"]', 'Mot-de-passe-lim19')
+            ->fill('[name="password_confirmation"]', 'Mot-de-passe-lim19')
+            ->click('@accept-invitation-button')
+            ->see('Bienvenue sur');
+        $browser->go('/admin/reception')->see('Réception des cadeaux');
+        $browser->go('/admin/utilisateurs')->see('403');
+
+        return $path;
+    });
+
+    $scenario->step('Le lien déjà utilisé est refusé', ['EXI-ROL-03'], function () use ($path) {
+        BrowserSession::open($path)->see('Invitation non valable');
+    });
+
+    $scenario->finish();
+});
+
+it('LIM-20 : double authentification obligatoire', function () {
+    $scenario = Scenario::start('LIM-20', 'Double authentification obligatoire',
+        "Un organisateur sans double authentification ne peut qu'en ajouter une ; il active l'application d'authentification et accède au site. "
+        .'À la connexion suivante, son mot de passe ne suffit plus.', EDGE_CASES_GROUP);
+    $email = 'lim20-organisateur@'.config('system_tests.email_domain');
+    $password = 'Mot-de-passe-lim20';
+
+    $browser = $scenario->step('Un organisateur sans double authentification est renvoyé vers son ajout', ['EXI-ROL-10'], function () use ($email, $password) {
+        TestSeason::createActive('LIM-20');
+        User::create(['name' => 'Test lim20', 'email' => $email, 'password' => $password])->assignRole(Role::ORGANIZER);
+
+        $browser = StaffActor::submitPassword($email, $password)->see('Sécurisez votre compte');
+        $browser->go('/admin/familles')->see('Sécurisez votre compte')->dontSee('Gestion des familles');
+
+        return $browser;
+    });
+
+    $scenario->step("Il active l'application d'authentification et accède au site", ['EXI-ROL-10'], function () use ($browser, $email, $password) {
+        $browser->click('@setup-code-link')
+            ->fill('[name="password"]', $password)
+            ->click('@confirm-password-button')
+            ->clickButton('Activer')
+            ->clickButton('Continuer');
+
+        $secret = decrypt(User::where('email', $email)->sole()->two_factor_secret);
+        foreach (str_split(app(Google2FA::class)->getCurrentOtp($secret)) as $index => $digit) {
+            $browser->fill('[aria-label="Character '.($index + 1).' of 6"]', $digit);
+        }
+
+        $browser->clickButton('Confirmer')->see('Activée');
+
+        $browser->go('/admin/familles')->see('Gestion des familles');
+    });
+
+    $scenario->step('À la connexion suivante, le mot de passe seul ne suffit pas', ['EXI-ROL-10'], function () use ($email, $password) {
+        $browser = StaffActor::submitPassword($email, $password)->see("Code d'authentification");
+        $browser->go('/admin/familles')->see('Se connecter à votre compte')->dontSee('Gestion des familles');
+
+        StaffActor::login($email, $password)->open('/admin/familles', 'Gestion des familles');
     });
 
     $scenario->finish();

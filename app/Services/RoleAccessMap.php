@@ -32,7 +32,7 @@ class RoleAccessMap
         'admin.validation' => 'Validation cadeaux',
         'admin.labels' => 'Cartes',
         'admin.reception' => 'Réception',
-        'admin.confirmations' => 'Confirmations',
+        'admin.confirmations' => 'Convocations',
         'admin.delivery' => 'Remise',
         'admin.monitoring' => 'Suivi enfants',
         'admin.families' => 'Familles',
@@ -66,9 +66,16 @@ class RoleAccessMap
                 continue;
             }
 
+            $middleware = $route->gatherMiddleware();
+
+            // Development pages do not exist in production
+            if (app()->isProduction() && in_array('not.production', $middleware, true)) {
+                continue;
+            }
+
             $pages[] = [
                 'label' => $label,
-                'roles' => $this->allowedRoles($route->gatherMiddleware()),
+                'roles' => $this->allowedRoles($middleware),
             ];
         }
 

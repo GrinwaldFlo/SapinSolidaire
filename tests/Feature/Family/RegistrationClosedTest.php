@@ -9,6 +9,7 @@ use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Mail;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -237,4 +238,4 @@ test('modification access flag cannot be changed from the client', function () {
 
     Livewire::test(GiftRequestForm::class, ['token' => $this->newToken->token])
         ->set('canModify', true);
-})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+})->throws(CannotUpdateLockedPropertyException::class);

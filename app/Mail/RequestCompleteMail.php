@@ -2,6 +2,7 @@
 
 namespace App\Mail;
 
+use App\Models\Child;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
@@ -19,7 +20,7 @@ class RequestCompleteMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     /**
-     * @param  Collection<int, \App\Models\Child>  $children  All printed children of the request
+     * @param  Collection<int, Child>  $children  All printed children of the request
      */
     public function __construct(
         public GiftRequest $giftRequest,

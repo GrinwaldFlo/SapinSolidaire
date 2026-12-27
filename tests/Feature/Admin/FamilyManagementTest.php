@@ -3,12 +3,14 @@
 use App\Livewire\Admin\FamilyManagement;
 use App\Models\AdminActionLog;
 use App\Models\Child;
+use App\Models\EmailToken;
 use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -232,4 +234,47 @@ test('inserting a template appends it to the exclusion reason of that family onl
         ->assertSet('exclusionReasons.'.$this->family->id, "Hors zone\n\nFraude")
         ->call('insertExclusionTemplate', $this->family->id, '99')
         ->assertSet('exclusionReasons.'.$this->family->id, "Hors zone\n\nFraude");
+});
+
+test('an admin can delete a family with its requests, children, links and proof', function () {
+    Storage::fake('local');
+    Storage::disk('local')->put('proof-of-habitation/a.pdf', 'proof');
+    $this->giftRequest->update(['proof_of_habitation_path' => 'proof-of-habitation/a.pdf']);
+    Child::create(['gift_request_id' => $this->giftRequest->id, 'first_name' => 'Alice', 'gender' => Child::GENDER_GIRL, 'birth_year' => 2019, 'gift' => 'Poupée']);
+    EmailToken::createForEmail($this->family->email);
+    $other = Family::create([...$this->family->only(['first_name', 'last_name', 'street_name', 'house_no', 'postal_code', 'city', 'phone']), 'email' => 'other@example.com']);
+
+    Livewire::actingAs($this->admin)->test(FamilyManagement::class)
+        ->assertSee('Supprimer définitivement la famille')
+        ->call('applyAction', $this->family->id, 'delete')
+        ->assertReturned(true)
+        ->assertSee('La famille Paul Martin et toutes ses demandes ont été supprimées.');
+
+    expect(Family::pluck('id')->all())->toBe([$other->id])
+        ->and(GiftRequest::count())->toBe(0)
+        ->and(Child::count())->toBe(0)
+        ->and(EmailToken::count())->toBe(0);
+    Storage::disk('local')->assertMissing('proof-of-habitation/a.pdf');
+    $this->assertDatabaseHas('admin_action_logs', ['action_type' => AdminActionLog::ACTION_FAMILY_DELETED, 'user_id' => $this->admin->id]);
+});
+
+test('an organizer cannot delete a family', function () {
+    Role::firstOrCreate(['name' => Role::ORGANIZER]);
+    $organizer = User::factory()->create();
+    $organizer->assignRole(Role::ORGANIZER);
+
+    Livewire::actingAs($organizer)->test(FamilyManagement::class)
+        ->assertDontSee('Supprimer définitivement la famille')
+        ->call('applyAction', $this->family->id, 'delete')
+        ->assertForbidden();
+
+    expect(Family::whereKey($this->family->id)->exists())->toBeTrue();
+});
+
+test('the printed cards are shown before a deletion', function () {
+    $this->giftRequest->update(['status' => GiftRequest::STATUS_VALIDATED, 'family_number' => 7]);
+    Child::create(['gift_request_id' => $this->giftRequest->id, 'first_name' => 'Alice', 'gender' => Child::GENDER_GIRL, 'birth_year' => 2019, 'gift' => 'Poupée', 'status' => Child::STATUS_PRINTED, 'code' => 'N0007/1', 'child_number' => 1]);
+
+    Livewire::actingAs($this->admin)->test(FamilyManagement::class)
+        ->assertSee('La suppression effacera aussi ces enfants');
 });

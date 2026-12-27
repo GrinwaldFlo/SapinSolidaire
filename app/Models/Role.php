@@ -24,6 +24,11 @@ class Role extends Model
     public const ADMIN = 'admin';
 
     /**
+     * Roles that must log in with a passkey or a 2FA code.
+     */
+    public const SECOND_FACTOR_ROLES = [self::ADMIN, self::ORGANIZER];
+
+    /**
      * @var array<int, string>
      */
     protected $fillable = [

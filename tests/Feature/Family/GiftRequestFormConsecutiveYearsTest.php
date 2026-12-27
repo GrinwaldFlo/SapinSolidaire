@@ -6,6 +6,7 @@ use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
 use App\Models\Setting;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -124,7 +125,7 @@ test('consecutive years limit flag cannot be changed from the client', function 
 
     Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
         ->set('consecutiveYearsLimitReached', false);
-})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+})->throws(CannotUpdateLockedPropertyException::class);
 
 test('a limit of 0 disables the check', function () {
     Setting::setValue(Setting::MAX_CONSECUTIVE_YEARS, 0);
@@ -158,4 +159,4 @@ test('the consecutive years condition is asked when the limit is enabled', funct
 test('the max consecutive years cannot be changed from the client', function () {
     Livewire::test(GiftRequestForm::class, ['token' => $this->emailToken->token])
         ->set('maxConsecutiveYears', 0);
-})->throws(\Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException::class);
+})->throws(CannotUpdateLockedPropertyException::class);

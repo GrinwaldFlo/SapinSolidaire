@@ -8,13 +8,22 @@ use App\Models\Setting;
 class SeasonService
 {
     /**
-     * Get the current season status.
+     * Whether the site is locked between two seasons (SITE_LOCKED in .env): only the home page is available.
+     */
+    public static function isSiteLocked(): bool
+    {
+        return (bool) config('app.site_locked');
+    }
+
+    /**
+     * Get the season status shown to the families. The lock of the site always wins:
+     * a season in progress is then handled as if there was none.
      *
      * @return array{status: string, season: ?Season, message: string}
      */
     public function getCurrentStatus(): array
     {
-        $activeSeason = Season::getActive();
+        $activeSeason = self::isSiteLocked() ? null : Season::getActive();
 
         if ($activeSeason) {
             return [

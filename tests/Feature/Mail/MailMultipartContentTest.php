@@ -7,6 +7,7 @@ use App\Mail\GiftReceivedMail;
 use App\Models\Family;
 use App\Models\GiftRequest;
 use App\Models\Season;
+use Illuminate\Mail\Mailable;
 
 test('access link mail defines html and text parts', function () {
     $content = (new AccessLinkMail('family@example.com', 'test-token'))->content();
@@ -48,7 +49,7 @@ test('gift received mail defines html and text parts', function () {
         ->and($content->text)->toBe('emails.gift-received-text');
 });
 
-test('rejection comments in html mails have clickable urls and line breaks', function (\Illuminate\Mail\Mailable $mail) {
+test('rejection comments in html mails have clickable urls and line breaks', function (Mailable $mail) {
     $content = $mail->content();
     $html = view($content->view, $content->with)->render();
 

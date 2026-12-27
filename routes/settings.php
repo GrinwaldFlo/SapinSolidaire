@@ -23,4 +23,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ),
         )
         ->name('two-factor.show');
+
+    Route::livewire('settings/passkeys', 'pages::settings.passkeys')
+        ->middleware('password.confirm')
+        ->name('passkeys.show');
 });

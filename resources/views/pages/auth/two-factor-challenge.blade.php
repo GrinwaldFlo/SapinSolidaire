@@ -91,5 +91,14 @@
                 </div>
             </form>
         </div>
+
+        @if($hasEmailCode)
+            <form method="POST" action="{{ route('email-code.send') }}">
+                @csrf
+                <flux:button type="submit" variant="ghost" icon="envelope" class="w-full" data-test="receive-email-code-button">
+                    {{ __('Receive a code by email') }}
+                </flux:button>
+            </form>
+        @endif
     </div>
 </x-layouts::auth>

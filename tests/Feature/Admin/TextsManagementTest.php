@@ -13,7 +13,7 @@ beforeEach(function () {
     Role::firstOrCreate(['name' => Role::ADMIN]);
     $this->admin = User::factory()->create();
     $this->admin->assignRole(Role::ADMIN);
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 });
 
 test('texts page is reachable by admins', function () {
@@ -27,7 +27,7 @@ test('texts page is forbidden for non admins', function () {
     $organizer = User::factory()->create();
     $organizer->assignRole(Role::ORGANIZER);
 
-    $this->actingAs($organizer)
+    $this->actingAsVerified($organizer)
         ->get(route('admin.texts-management'))
         ->assertForbidden();
 });

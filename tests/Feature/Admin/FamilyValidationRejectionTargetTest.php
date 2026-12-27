@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\Season;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
+use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -65,7 +66,7 @@ test('rejection applies to the request assigned to the validator', function () {
 test('rejection target cannot be chosen from the browser', function () {
     Livewire::actingAs($this->validator)->test(FamilyValidation::class)
         ->set('rejectionTargetId', $this->oldRequest->id);
-})->throws(\Livewire\Exceptions\PublicPropertyNotFoundException::class);
+})->throws(PublicPropertyNotFoundException::class);
 
 test('a request no longer pending is not rejected', function () {
     $component = Livewire::actingAs($this->validator)->test(FamilyValidation::class);

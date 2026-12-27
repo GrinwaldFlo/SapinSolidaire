@@ -55,7 +55,7 @@
                     wire:click="resetPrintedLabels"
                     wire:loading.attr="disabled"
                     wire:target="resetPrintedLabels"
-                    onclick="confirm('Êtes-vous sûr de vouloir réinitialiser toutes les cartes imprimées vers le statut « Validé » ? Cette action peut annuler du travail déjà effectué.') || event.stopImmediatePropagation()"
+                    wire:confirm="Êtes-vous sûr de vouloir réinitialiser toutes les cartes imprimées vers le statut « Validé » ? Cette action peut annuler du travail déjà effectué."
                     class="btn-blue disabled:opacity-50 disabled:cursor-not-allowed">
                     <span wire:loading.remove wire:target="resetPrintedLabels">🔄 Réinitialiser</span>
                     <span wire:loading wire:target="resetPrintedLabels">⏳ Réinitialisation en cours…</span>

@@ -110,7 +110,8 @@ class Season extends Model
     {
         $today = now()->toDateString();
 
-        return $this->start_date <= $today && $this->end_date >= $today;
+        // Compared as date strings: a date object compared with a string keeps its time (00:00:00)
+        return $this->start_date->toDateString() <= $today && $this->end_date->toDateString() >= $today;
     }
 
     /**
@@ -118,7 +119,7 @@ class Season extends Model
      */
     public function isFuture(): bool
     {
-        return $this->start_date > now()->toDateString();
+        return $this->start_date->toDateString() > now()->toDateString();
     }
 
     /**

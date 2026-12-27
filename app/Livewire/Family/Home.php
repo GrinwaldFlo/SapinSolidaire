@@ -44,9 +44,10 @@ class Home extends Component
         }
     }
 
-    public function sendLink(AccessLinkRequestGuard $guard, RegistrationFunnel $funnel): void
+    public function sendLink(AccessLinkRequestGuard $guard, RegistrationFunnel $funnel, SeasonService $seasonService): void
     {
-        if ($this->isModificationDeadlinePassed()) {
+        // The form is only shown during a season: the season is read again, the page may have been open for days
+        if ($seasonService->getCurrentStatus()['status'] !== 'active' || $this->isModificationDeadlinePassed()) {
             return;
         }
 

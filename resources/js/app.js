@@ -1,3 +1,5 @@
+import './passkeys';
+
 function formatClientDateTime(value) {
     if (!value) {
         return '';
@@ -45,3 +47,6 @@ document.addEventListener('DOMContentLoaded', localizeDateTimes);
 document.addEventListener('livewire:load', localizeDateTimes);
 document.addEventListener('livewire:update', localizeDateTimes);
 document.addEventListener('livewire:navigated', localizeDateTimes);
+
+// Event dispatched by the Validation page once a request is handled
+window.addEventListener('scroll-to-top', () => window.scrollTo({ top: 0, behavior: 'smooth' }));

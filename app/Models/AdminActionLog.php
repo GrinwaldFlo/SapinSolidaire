@@ -19,6 +19,8 @@ class AdminActionLog extends Model
 
     public const ACTION_FAMILY_EXCLUDED = 'family_excluded';
 
+    public const ACTION_FAMILY_DELETED = 'family_deleted';
+
     public const ACTION_EMAIL_SENT = 'email_sent';
 
     public const ACTION_GIFT_UPDATED = 'gift_updated';
@@ -28,6 +30,16 @@ class AdminActionLog extends Model
     public const ACTION_CHILD_STATUS_REVERTED = 'child_status_reverted';
 
     public const ACTION_FINAL_REJECTION_RELEASED = 'final_rejection_released';
+
+    public const ACTION_PROOFS_PURGED = 'proofs_purged';
+
+    public const ACTION_USER_INVITATION = 'user_invitation';
+
+    public const ACTION_SECOND_FACTOR_RESET = 'second_factor_reset';
+
+    public const ACTION_USER_LOGIN = 'user_login';
+
+    public const ACTION_USER_ROLES_CHANGED = 'user_roles_changed';
 
     /**
      * Human readable labels of the action types.
@@ -41,16 +53,22 @@ class AdminActionLog extends Model
             self::ACTION_CHILD_VALIDATED => 'Validation enfant',
             self::ACTION_FAMILY_STATUS_RESET => 'Réinitialisation statut famille',
             self::ACTION_FAMILY_EXCLUDED => 'Exclusion famille',
+            self::ACTION_FAMILY_DELETED => 'Suppression famille',
             self::ACTION_EMAIL_SENT => 'Envoi e-mail',
             self::ACTION_GIFT_UPDATED => 'Modification cadeau',
             self::ACTION_CHILD_STATUS_RESET => 'Réinitialisation statut enfant',
             self::ACTION_CHILD_STATUS_REVERTED => 'Retour arrière statut enfant',
             self::ACTION_FINAL_REJECTION_RELEASED => 'Numéros libérés (refus définitif)',
+            self::ACTION_PROOFS_PURGED => 'Suppression des justificatifs',
+            self::ACTION_USER_INVITATION => 'Invitation utilisateur',
+            self::ACTION_SECOND_FACTOR_RESET => 'Réinitialisation double authentification',
+            self::ACTION_USER_LOGIN => 'Connexion',
+            self::ACTION_USER_ROLES_CHANGED => 'Modification des rôles',
         ];
     }
 
     /**
-     * Record an action made by the authenticated admin.
+     * Record an action made by the authenticated admin, or by the given user (login in progress).
      */
     public static function record(
         string $actionType,
@@ -58,10 +76,13 @@ class AdminActionLog extends Model
         ?string $familyId = null,
         ?string $giftRequestId = null,
         ?string $childId = null,
+        ?User $user = null,
     ): self {
+        $user ??= auth()->user();
+
         return self::create([
-            'user_id' => auth()->id(),
-            'user_label' => auth()->user()?->name,
+            'user_id' => $user?->getKey(),
+            'user_label' => $user?->name,
             'action_type' => $actionType,
             'description' => $description,
             'family_id' => $familyId,

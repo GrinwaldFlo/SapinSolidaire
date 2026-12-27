@@ -10,6 +10,7 @@ use App\Models\GeneratedPdf;
 use App\Models\Season;
 use App\Models\SentMailLog;
 use App\Models\User;
+use App\Models\UserInvitation;
 use App\Services\AccessLinkRequestGuard;
 use App\Services\FamilyDeletionService;
 use Illuminate\Support\Facades\Cache;
@@ -53,6 +54,7 @@ class SystemTestCleaner
         $removed['journal e-mails'] = SentMailLog::where('recipient_email', 'like', $emailPattern)->delete();
         $removed['journal demandes familles'] = FamilySubmissionLog::where('email', 'like', $emailPattern)->delete();
         $removed['jetons'] = EmailToken::where('email', 'like', $emailPattern)->delete();
+        $removed['invitations'] = UserInvitation::where('email', 'like', $emailPattern)->delete();
         $removed['utilisateurs'] = User::whereIn('id', $testUserIds)->delete();
 
         $queue = config('system_tests.queue');

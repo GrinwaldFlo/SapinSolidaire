@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\View;
 use Livewire\Livewire;
 
@@ -122,7 +123,7 @@ function createSetupListingChild(GiftRequest $giftRequest, int $childNumber, str
 /**
  * Export the setup listing and return the pages handed to the PDF view.
  */
-function exportSetupListingPages(): \Illuminate\Support\Collection
+function exportSetupListingPages(): Collection
 {
     $pages = null;
 

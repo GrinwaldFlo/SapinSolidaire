@@ -21,7 +21,7 @@ test('gifts management page loads configured values', function () {
     Setting::setValue(Setting::GIFTS_WITH_SIZE, 'veste');
     Setting::setValue(Setting::LARGE_GIFTS, 'vélo');
 
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(GiftsManagement::class)
         ->assertSet('giftSuggestions', "Livre\nJeu")
@@ -32,7 +32,7 @@ test('gifts management page loads configured values', function () {
 });
 
 test('admin can save gifts management settings', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(GiftsManagement::class)
         ->set('giftSuggestions', "Livre\nPeluche")
@@ -55,7 +55,7 @@ test('admin can save gifts management settings', function () {
 });
 
 test('gifts management page explains how keyword matching works', function () {
-    $this->actingAs($this->admin)
+    $this->actingAsVerified($this->admin)
         ->get(route('admin.gifts-management'))
         ->assertOk()
         ->assertSee('Comment fonctionne la recherche des mots-clés ?')
@@ -64,7 +64,7 @@ test('gifts management page explains how keyword matching works', function () {
 });
 
 test('large gifts setting ignores blank lines and surrounding spaces', function () {
-    $this->actingAs($this->admin);
+    $this->actingAsVerified($this->admin);
 
     Livewire::test(GiftsManagement::class)
         ->set('largeGifts', "  vélo \n\n trottinette\r\n   \n")

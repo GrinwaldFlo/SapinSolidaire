@@ -308,11 +308,11 @@ test('statistics page is limited to organizers and admins and scoped to the seas
 
     $reception = User::factory()->create();
     $reception->assignRole(Role::RECEPTION);
-    $this->actingAs($reception)->get(route('admin.registration-funnel'))->assertForbidden();
+    $this->actingAsVerified($reception)->get(route('admin.registration-funnel'))->assertForbidden();
 
     $organizer = User::factory()->create();
     $organizer->assignRole(Role::ORGANIZER);
-    $this->actingAs($organizer)->get(route('admin.registration-funnel'))->assertOk();
+    $this->actingAsVerified($organizer)->get(route('admin.registration-funnel'))->assertOk();
 
     Livewire::actingAs($organizer)->test(RegistrationFunnelStats::class)
         ->assertSet('selectedSeasonId', $this->season->id)
