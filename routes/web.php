@@ -22,6 +22,7 @@ use App\Livewire\Admin\SeasonManagement;
 use App\Livewire\Admin\SendConfirmations;
 use App\Livewire\Admin\SentMailsLog;
 use App\Livewire\Admin\SettingsManagement;
+use App\Livewire\Admin\Statistics;
 use App\Livewire\Admin\TextsManagement;
 use App\Livewire\Admin\UserManagement;
 use App\Livewire\Admin\Validation;
@@ -142,6 +143,7 @@ Route::prefix('admin')->middleware(['auth'])->group(function () {
 
     // Admin only routes
     Route::middleware('role:'.Role::ADMIN)->group(function () {
+        Route::get('/statistiques', Statistics::class)->name('admin.statistics');
         Route::get('/saisons', SeasonManagement::class)->name('admin.seasons');
         Route::get('/relances', Reminders::class)->name('admin.reminders');
         Route::get('/utilisateurs', UserManagement::class)->name('admin.users');

@@ -75,6 +75,10 @@
 
                 @can('admin')
                 <flux:sidebar.group heading="Administration" class="grid">
+                    <flux:sidebar.item icon="presentation-chart-line" :href="route('admin.statistics')" :current="request()->routeIs('admin.statistics')" wire:navigate>
+                        Statistiques
+                    </flux:sidebar.item>
+
                     <flux:sidebar.item icon="bell-alert" :href="route('admin.reminders')" :current="request()->routeIs('admin.reminders')" wire:navigate>
                         Relances
                     </flux:sidebar.item>

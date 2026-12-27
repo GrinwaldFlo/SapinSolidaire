@@ -6,7 +6,14 @@
 @source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
 @source '../../vendor/livewire/flux/stubs/**/*.blade.php';
 
-@custom-variant dark (&:where(.dark, .dark *));
+/* Pages are always printed in light mode */
+@custom-variant dark {
+    @media not print {
+        &:where(.dark, .dark *) {
+            @slot;
+        }
+    }
+}
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
@@ -481,6 +488,145 @@ select:focus[data-flux-control] {
         @apply bg-green-600 dark:bg-green-500;
     }
 
+    /* Charts: a series class sets the color used by the mark (bar, column, legend swatch), never by the text.
+       Order and colors validated for color blindness, in light and dark mode: do not reorder. */
+    .chart-series-1 {
+        @apply text-[#257de0] dark:text-[#338ced];
+    }
+
+    .chart-series-2 {
+        @apply text-[#f47230] dark:text-[#e76624];
+    }
+
+    .chart-series-3 {
+        @apply text-[#00b894] dark:text-[#00a888];
+    }
+
+    .chart-series-4 {
+        @apply text-[#f2a600] dark:text-[#d28e05];
+    }
+
+    .chart-series-5 {
+        @apply text-[#ee7fac] dark:text-[#e24d8b];
+    }
+
+    .chart-series-6 {
+        @apply text-[#008a17] dark:text-[#0aac23];
+    }
+
+    .chart-series-7 {
+        @apply text-[#6a4ce2] dark:text-[#9887ef];
+    }
+
+    .chart-series-8 {
+        @apply text-[#ec4647] dark:text-[#eb6263];
+    }
+
+    /* Cards of charts (one column, two on wide screens) */
+    .chart-grid-layout {
+        @apply grid grid-cols-1 xl:grid-cols-2 gap-6 items-start;
+    }
+
+    .chart-legend {
+        @apply flex flex-wrap gap-x-4 gap-y-1 mt-1 text-sm text-gray-600 dark:text-gray-300;
+    }
+
+    .chart-legend-item {
+        @apply inline-flex items-center gap-2;
+    }
+
+    .chart-swatch {
+        @apply inline-block size-3 rounded-sm bg-current;
+    }
+
+    /* Column chart (SVG) */
+    .chart-svg {
+        @apply block w-full max-w-2xl h-auto mt-4;
+    }
+
+    /* Many columns (e.g. one per day): full width, scrolls on a small screen */
+    .chart-svg--dense {
+        @apply max-w-none min-w-[48rem];
+    }
+
+    /* Field above a chart, inside its card */
+    .chart-filter {
+        @apply mt-4 max-w-xs;
+    }
+
+    .chart-scroll {
+        @apply overflow-x-auto;
+    }
+
+    .chart-grid {
+        @apply stroke-gray-200 dark:stroke-zinc-700;
+    }
+
+    .chart-axis {
+        @apply stroke-gray-300 dark:stroke-zinc-500;
+    }
+
+    .chart-text {
+        @apply text-xs fill-gray-500 dark:fill-gray-400;
+    }
+
+    .chart-value {
+        @apply text-xs font-medium fill-gray-900 dark:fill-white;
+    }
+
+    .chart-mark {
+        @apply fill-current;
+    }
+
+    .chart-column:hover .chart-mark {
+        @apply opacity-80;
+    }
+
+    /* Horizontal histogram: label, then one bar per season with its value */
+    .chart-rows {
+        @apply mt-4 space-y-3;
+    }
+
+    .chart-row {
+        @apply grid grid-cols-1 sm:grid-cols-[11rem_1fr] gap-x-4 gap-y-1 items-start;
+    }
+
+    .chart-row-label {
+        @apply text-sm text-gray-900 dark:text-white break-words min-w-0;
+    }
+
+    .chart-row-summary {
+        @apply cursor-pointer;
+    }
+
+    .chart-row-bars {
+        @apply space-y-0.5 min-w-0;
+    }
+
+    .chart-bar-line {
+        @apply flex items-center gap-2;
+    }
+
+    .chart-bar-value {
+        @apply w-8 shrink-0 text-xs text-right tabular-nums text-gray-600 dark:text-gray-300;
+    }
+
+    .chart-bar {
+        @apply block w-full h-3 appearance-none border-0 bg-transparent;
+    }
+
+    .chart-bar::-webkit-progress-bar {
+        @apply bg-transparent;
+    }
+
+    .chart-bar::-webkit-progress-value {
+        @apply bg-current rounded-r;
+    }
+
+    .chart-bar::-moz-progress-bar {
+        @apply bg-current rounded-r;
+    }
+
     /* Grid of statistics (one column on mobile, three from md) */
     .stat-grid {
         @apply grid grid-cols-1 md:grid-cols-3 gap-4;
@@ -696,4 +842,102 @@ select:focus[data-flux-control] {
 .bg-footer
 {
     background-color: #3a5ba7;
+}
+
+/* Printing: content only, in light mode, a chart is never split between two pages */
+@media print {
+    :root,
+    .dark {
+        color-scheme: light !important;
+    }
+
+    body {
+        display: block !important;
+        background: white !important;
+    }
+
+    [data-flux-sidebar],
+    [data-flux-header],
+    .chart-filter {
+        display: none !important;
+    }
+
+    [data-flux-main] {
+        padding: 0 !important;
+    }
+
+    tr,
+    .chart-card,
+    .chart-row {
+        break-inside: avoid;
+    }
+
+    .chart-card {
+        padding: 0;
+        box-shadow: none;
+    }
+
+    .chart-card .section-title {
+        break-after: avoid;
+    }
+
+    /* Colors of the bars are kept even when the browser does not print the backgrounds */
+    .chart-card * {
+        print-color-adjust: exact;
+    }
+
+    .chart-grid-layout {
+        display: block;
+    }
+
+    .chart-grid-layout > * + * {
+        margin-top: 2rem;
+    }
+
+    .chart-scroll {
+        overflow: visible;
+    }
+
+    .chart-svg--dense {
+        min-width: 0;
+    }
+
+    /* Wide tables: every column on the page */
+    .table-container {
+        overflow: visible;
+        box-shadow: none;
+    }
+
+    .table-compact .table-header,
+    .table-compact .table-header-center,
+    .table-compact .table-cell,
+    .table-compact .table-cell-center {
+        padding: 0.25rem;
+        font-size: 0.75rem;
+    }
+
+    /* Rows side by side: the longest histogram (15 gifts, 6 seasons) fits on one page */
+    .chart-rows {
+        columns: 2;
+        column-gap: 2rem;
+    }
+
+    .chart-row {
+        grid-template-columns: 7rem 1fr;
+    }
+
+    .chart-bar-value {
+        line-height: 0.75rem;
+    }
+}
+
+@media print and (orientation: landscape) {
+    .chart-rows {
+        columns: 3;
+    }
+
+    /* Two column charts on one page */
+    .chart-svg:not(.chart-svg--dense) {
+        max-width: 26rem;
+    }
 }

@@ -96,6 +96,17 @@
         </div>
     </section>
 
+    {{-- CHARTS --}}
+    <section class="space-y-4">
+        <h2 class="section-title">Graphiques</h2>
+        <div class="chart-grid-layout">
+            <x-admin.chart.columns title="x-admin.chart.columns" :categories="['2026', '2027']"
+                :series="[['label' => 'Familles', 'color' => 1, 'values' => [40, 55]], ['label' => 'Enfants', 'color' => 2, 'values' => [90, 120]]]" />
+            <x-admin.chart.histogram title="x-admin.chart.histogram" :seasons="[['name' => '2026', 'color' => 1], ['name' => '2027', 'color' => 2]]"
+                :data="['rows' => [['label' => 'Vélo', 'values' => [12, 18], 'details' => 'Vélo · vélo 24'], ['label' => 'Lego', 'values' => [9, 7]]], 'others' => null]" />
+        </div>
+    </section>
+
     {{-- FORM FIELDS --}}
     <section class="space-y-4">
         <h2 class="section-title">Champs de formulaire</h2>
