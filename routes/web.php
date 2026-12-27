@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AcceptInvitationController;
+use App\Http\Controllers\EmailCodeLoginController;
 use App\Http\Controllers\SecondFactorController;
 use App\Livewire\Admin\AdminActionLogs;
 use App\Livewire\Admin\ChildrenMonitoring;
@@ -42,6 +43,13 @@ Route::get('/cadeau/{token}', GiftRequestForm::class)->name('gift.form');
 Route::middleware(['guest', 'throttle:20,1'])->group(function () {
     Route::get('/invitation/{token}', [AcceptInvitationController::class, 'show'])->name('invitation.show');
     Route::post('/invitation/{token}', [AcceptInvitationController::class, 'store'])->name('invitation.store');
+});
+
+// 2FA code by email, once the password is accepted
+Route::middleware(['guest', 'throttle:30,1'])->controller(EmailCodeLoginController::class)->group(function () {
+    Route::get('/connexion/code-email', 'show')->name('email-code.show');
+    Route::post('/connexion/code-email', 'store')->name('email-code.store');
+    Route::post('/connexion/code-email/envoyer', 'send')->name('email-code.send');
 });
 
 // Passkey or 2FA required for some roles (RequireSecondFactor middleware)

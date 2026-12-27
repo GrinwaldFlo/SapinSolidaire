@@ -22,6 +22,16 @@
             </form>
         @endif
 
+        @if($hasEmailCode)
+            <form method="POST" action="{{ route('second-factor.code') }}">
+                @csrf
+                <input type="hidden" name="method" value="email">
+                <flux:button type="submit" icon="envelope" class="w-full" data-test="challenge-email-code-button">
+                    {{ __('Receive a code by email') }}
+                </flux:button>
+            </form>
+        @endif
+
         <x-second-factor-logout />
     </div>
 </x-layouts::auth>

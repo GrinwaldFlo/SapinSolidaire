@@ -3,13 +3,14 @@
 namespace App\Http\Middleware;
 
 use App\Services\SecondFactor;
+use App\Services\TrustedDevices;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Admins and organizers (Role::SECOND_FACTOR_ROLES) use the site only once their session proved a passkey or
- * a 2FA code. In the web group: every page is closed to them unless listed here, new ones included.
+ * a 2FA code, or comes from a trusted device. In the web group: every page is closed to them unless listed here, new ones included.
  */
 class RequireSecondFactor
 {
@@ -35,7 +36,7 @@ class RequireSecondFactor
         'two-factor.show',
     ];
 
-    public function __construct(private SecondFactor $secondFactor) {}
+    public function __construct(private SecondFactor $secondFactor, private TrustedDevices $trustedDevices) {}
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -51,6 +52,13 @@ class RequireSecondFactor
         $hasSecondFactor = $user->hasSecondFactor();
 
         if ($hasSecondFactor && $this->secondFactor->isVerified($user)) {
+            return $next($request);
+        }
+
+        // Session reopened by "remember me" in a browser that already gave a code
+        if ($hasSecondFactor && $this->trustedDevices->recognize($user)) {
+            $this->secondFactor->markVerified($user);
+
             return $next($request);
         }
 

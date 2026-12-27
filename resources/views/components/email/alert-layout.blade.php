@@ -33,6 +33,12 @@
             border-radius: 5px;
             margin: 20px 0;
         }
+        .code {
+            font-size: 28px;
+            font-weight: bold;
+            letter-spacing: 6px;
+            text-align: center;
+        }
     </style>
 </head>
 <body>

@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,7 @@ class User extends Authenticatable implements PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
+            'email_code_confirmed_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -111,11 +113,32 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * Check if the account has a passkey or an enabled 2FA.
+     * Check if the account has a passkey or an enabled 2FA (authenticator app or codes by email).
      */
     public function hasSecondFactor(): bool
     {
-        return $this->hasEnabledTwoFactorAuthentication() || $this->hasPasskeysEnabled();
+        return $this->usesCodes() || $this->hasPasskeysEnabled();
+    }
+
+    /**
+     * Check if a code is asked after the password (authenticator app or email).
+     */
+    public function usesCodes(): bool
+    {
+        return $this->hasEnabledTwoFactorAuthentication() || $this->hasEmailCodesEnabled();
+    }
+
+    public function hasEmailCodesEnabled(): bool
+    {
+        return $this->email_code_confirmed_at !== null;
+    }
+
+    /**
+     * Browsers where no code is asked (App\Services\TrustedDevices).
+     */
+    public function trustedDevices(): HasMany
+    {
+        return $this->hasMany(TrustedDevice::class);
     }
 
     /**

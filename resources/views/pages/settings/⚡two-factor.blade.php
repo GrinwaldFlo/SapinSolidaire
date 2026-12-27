@@ -106,6 +106,7 @@ new class extends Component {
         $this->closeModal();
 
         $this->twoFactorEnabled = true;
+        $this->dispatch('trusted-devices-changed');
     }
 
     /**
@@ -126,6 +127,7 @@ new class extends Component {
         $disableTwoFactorAuthentication(auth()->user());
 
         $this->twoFactorEnabled = false;
+        $this->dispatch('trusted-devices-changed');
     }
 
     /**
@@ -187,6 +189,12 @@ new class extends Component {
         :subheading="__('Manage your two-factor authentication settings')"
     >
         <div class="flex flex-col w-full mx-auto space-y-6 text-sm" wire:cloak>
+            <livewire:pages::settings.two-factor.email-codes />
+
+            <flux:separator variant="subtle" />
+
+            <flux:heading size="lg" level="3">{{ __('Authenticator app') }}</flux:heading>
+
             @if ($twoFactorEnabled)
                 <div class="space-y-4">
                     <div class="flex items-center gap-3">
@@ -230,6 +238,8 @@ new class extends Component {
                     </flux:button>
                 </div>
             @endif
+
+            <livewire:pages::settings.two-factor.trusted-devices />
         </div>
     </x-pages::settings.layout>
 

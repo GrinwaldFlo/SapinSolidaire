@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\AdminActionLog;
 use App\Models\User;
+use App\Services\TrustedDevices;
 use App\Services\UserSessions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class ResetSecondFactor extends Command
 
     protected $description = 'Supprime les clés d\'accès et la 2FA d\'un utilisateur ayant perdu son appareil';
 
-    public function handle(UserSessions $sessions): int
+    public function handle(UserSessions $sessions, TrustedDevices $trustedDevices): int
     {
         $user = User::whereRaw('LOWER(email) = ?', [Str::lower(trim((string) $this->argument('email')))])->first();
 
@@ -34,13 +35,15 @@ class ResetSecondFactor extends Command
             return Command::FAILURE;
         }
 
-        DB::transaction(function () use ($user, $sessions): void {
+        DB::transaction(function () use ($user, $sessions, $trustedDevices): void {
             $user->passkeys()->delete();
             $user->forceFill([
                 'two_factor_secret' => null,
                 'two_factor_recovery_codes' => null,
                 'two_factor_confirmed_at' => null,
+                'email_code_confirmed_at' => null,
             ])->save();
+            $trustedDevices->forgetAll($user);
 
             // The lost device may still be logged in
             $sessions->revokeAll($user);

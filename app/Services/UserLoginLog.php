@@ -17,6 +17,10 @@ class UserLoginLog
 
     public const METHOD_CODE = 'mot de passe et code de double authentification';
 
+    public const METHOD_EMAIL_CODE = 'mot de passe et code reçu par e-mail';
+
+    public const METHOD_TRUSTED_DEVICE = 'mot de passe, appareil de confiance';
+
     public const METHOD_REMEMBER = 'session mémorisée (« Se souvenir de moi »)';
 
     public const METHOD_INVITATION = "création du compte depuis l'invitation";
