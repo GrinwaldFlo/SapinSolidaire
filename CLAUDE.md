@@ -130,6 +130,7 @@ Admin modules under /admin:
 - SendConfirmations
 - FamilyManagement
 - RegistrationFunnelStats
+- Statistics (/admin/statistiques)
 - FamilyDuplicates
 - SeasonManagement
 - UserManagement
@@ -292,6 +293,7 @@ Admin components:
 - UserManagement: invitations (nested UserInvitations component) + role editing + page access matrix per role (App\Services\RoleAccessMap, read from the routes' role / any.role middleware; add new admin pages to RoleAccessMap::PAGES).
 - FamilyManagement: searchable and sortable household view; permanent deletion of a family (FamilyDeletionService, every season) for admins only (the page is also open to organizers, checked in the action), logged as AdminActionLog::ACTION_FAMILY_DELETED.
 - RegistrationFunnelStats: anonymous statistics of the step where families stop registering, per season.
+- Statistics (page "Statistiques", admin only, "Administration" group of the sidebar): evolution of the requests by season (App\Services\Statistics\SeasonStatistics, computed on each load): summary table, registrations by date of a chosen season (registrationsByDay: created_at of the requests, local day), new / returning families, refused / given gifts, ages, towns, gifts. Only seasons starting from SeasonStatistics::FIRST_YEAR (2026, older ones were imported and are incomplete, never use them, even to recognize returning families) that have requests, the latest MAX_SEASONS. Every request counts whatever its status. GiftGrouper groups the free gift texts by similarity (first meaningful word without accent / plural / size; GENERAL_WORDS such as kit, jeu, carte are completed with the next word; typing errors merged); TownNames gives one name per town (towns of the settings).
 - FamilyDuplicates: duplicate scan + merge UI + persistent "Ignorer" (FamilyDuplicateDismissal).
 - ValidationMessageTemplates: reusable rejection/correction templates.
 - DevTools: non-production helper operations (seed, batch transitions, cleanup, access links). Like CssShowcase, blocked in production (route middleware not.production) and hidden from the sidebar and the role access matrix.
@@ -386,6 +388,8 @@ Table helpers: table-full (full width table with row dividers), table-head (thea
 
 Statistic helpers: stat-bar (horizontal bar on a progress element, no inline width needed), stat-grid (responsive three-column grid, stat-grid--spaced adds top spacing), stat-item (centered statistic inside a stat-grid), stat-pair (two statistics side by side inside one stat-card, e.g. families / children).
 
+Chart helpers (no JavaScript library, no inline style): use the Blade components x-admin.chart.columns (grouped SVG columns, geometry in App\Support\ColumnChart; dense for many categories such as days), x-admin.chart.histogram (horizontal bars, one per season, on progress elements) and x-admin.chart.legend. Classes: chart-series-1 to chart-series-8 (color of a series for the mark or swatch, light + dark, order validated for color blindness: do not reorder, never on text), chart-grid-layout (cards of charts, two columns on wide screens), chart-card (combine with stat-card: never split between two printed pages), chart-legend + chart-legend-item + chart-swatch, chart-svg (+ chart-svg--dense, inside chart-scroll), chart-filter (field above a chart, slot filter) + chart-grid / chart-axis / chart-text / chart-value / chart-column / chart-mark, chart-rows + chart-row + chart-row-label / chart-row-summary / chart-row-bars, chart-bar-line + chart-bar + chart-bar-value.
+
 Text helpers: text-multiline (free text keeping line breaks, e.g. custom texts outside notices), intro-text (introduction paragraph on public pages, combine with text-multiline for custom texts), pickup-address (pickup address on its own line under the family pickup commitment sentence).
 
 Passkey helpers: passkey-block (passkey button, separator and error under the login form), passkey-list + passkey-item (bordered list of the passkeys of an account).
@@ -400,6 +404,8 @@ Blade directives (App\Services\TextLinkifier), for every custom text and rejecti
 
 - @multiline($text): line breaks as <br> (HTML emails).
 - @linkify($text): links with the link class, line breaks kept by CSS (notice-text / text-multiline / whitespace-pre-line) on pages.
+
+Printing: the @media print rules at the end of app.css print every page in light mode (the dark variant is off), without sidebar nor header.
 
 Test website: every layout <body> carries @envBodyClass, which adds env-test (pink page background) when APP_ENV=test. Add it to any new layout.
 

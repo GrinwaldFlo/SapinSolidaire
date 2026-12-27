@@ -37,6 +37,7 @@ class RoleAccessMap
         'admin.monitoring' => 'Suivi enfants',
         'admin.families' => 'Familles',
         'admin.registration-funnel' => 'Suivi des inscriptions',
+        'admin.statistics' => 'Statistiques',
         'admin.seasons' => 'Saisons',
         'admin.family-duplicates' => 'Doublons familles',
         'admin.reminders' => 'Relances',
