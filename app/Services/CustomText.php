@@ -68,6 +68,8 @@ class CustomText
 
     public const MAIL_GIFT_RECEIVED_INTRO = 'text_mail_gift_received_intro';
 
+    public const MAIL_GIFT_RECEIVED_HIGHLIGHT = 'text_mail_gift_received_highlight';
+
     public const MAIL_GIFT_RECEIVED_REMINDERS = 'text_mail_gift_received_reminders';
 
     public const MAIL_GIFT_RECEIVED_CLOSING = 'text_mail_gift_received_closing';
@@ -308,6 +310,12 @@ class CustomText
                     self::MAIL_GIFT_RECEIVED_INTRO => [
                         'label' => 'Introduction',
                         'default' => self::FAMILY_MAIL_INTRO,
+                        'multiline' => true,
+                        'placeholders' => self::PLACEHOLDER_FAMILY,
+                    ],
+                    self::MAIL_GIFT_RECEIVED_HIGHLIGHT => [
+                        'label' => 'Message mis en évidence (encadré vert, avant le créneau)',
+                        'default' => 'Les cadeaux sont prêts !',
                         'multiline' => true,
                         'placeholders' => self::PLACEHOLDER_FAMILY,
                     ],

@@ -148,7 +148,7 @@ L'équipe Sapin Solidaire
 
 **Objet** : Les cadeaux sont prêts ! - {site}
 
-**Contenu** : nom de la famille, date et heure du créneau de retrait attribué, adresse de retrait (avec lien de carte et d'agenda), rappels (pièce d'identité, grand sac), coordonnées du responsable (nom, téléphone, e-mail)
+**Contenu** : nom de la famille, message mis en évidence (personnalisable, « Les cadeaux sont prêts ! » par défaut), date et heure du créneau de retrait attribué, adresse de retrait (avec lien de carte et d'agenda), rappels (pièce d'identité, grand sac), coordonnées du responsable (nom, téléphone, e-mail)
 
 **Notes** :
 - Les créneaux sont attribués automatiquement selon les plages horaires, la durée d'un créneau et la limite de familles par créneau de la saison, aux familles prises dans un ordre aléatoire

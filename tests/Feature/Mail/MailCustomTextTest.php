@@ -117,6 +117,27 @@ test('gift received mail uses custom texts with family placeholder', function ()
         ->toContain('Le comité de Sapin Solidaire');
 });
 
+test('gift received mail highlights the default message when it is not customized', function () {
+    [$giftRequest, $season] = makeGiftRequestWithSeason();
+
+    $mail = new GiftReceivedMail($giftRequest, $season);
+
+    $mail->assertSeeInHtml('<strong>Les cadeaux sont prêts !</strong>', false);
+    expect(renderMailText($mail))->toContain('Les cadeaux sont prêts !');
+});
+
+test('gift received mail uses the custom highlighted message', function () {
+    [$giftRequest, $season] = makeGiftRequestWithSeason();
+    Setting::setValue(CustomText::MAIL_GIFT_RECEIVED_HIGHLIGHT, "Famille {famille},\nvenez <vite> !");
+
+    $mail = new GiftReceivedMail($giftRequest, $season);
+
+    $mail->assertSeeInHtml("<strong>Famille Martin,<br />\nvenez &lt;vite&gt; !</strong>", false)
+        ->assertDontSeeInHtml('<strong>Les cadeaux sont prêts !</strong>', false);
+    expect(renderMailText($mail))->toContain("Famille Martin,\nvenez <vite> !")
+        ->not->toContain('Les cadeaux sont prêts !');
+});
+
 test('all mails share the same footer', function () {
     Setting::setValue(CustomText::MAIL_FOOTER, 'Pied commun {site}');
     [$giftRequest, $season] = makeGiftRequestWithSeason();
