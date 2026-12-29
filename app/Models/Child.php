@@ -113,6 +113,22 @@ class Child extends Model
     }
 
     /**
+     * First birth year accepted for a gift: the child is at most $maxAge years old on 31.12 of the current year.
+     */
+    public static function minBirthYear(int $maxAge): int
+    {
+        return (int) now()->format('Y') - $maxAge;
+    }
+
+    /**
+     * Whether the child is still young enough to receive a gift this year.
+     */
+    public function isWithinMaxAge(int $maxAge): bool
+    {
+        return $this->birth_year >= self::minBirthYear($maxAge);
+    }
+
+    /**
      * Get a human-readable age label ("bébé" when 0, "X ans" otherwise).
      */
     public function getFormattedAgeAttribute(): string

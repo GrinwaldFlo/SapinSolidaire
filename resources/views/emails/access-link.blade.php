@@ -51,7 +51,7 @@
         
         <p>@multiline($introText)</p>
         
-        <p>Cliquez sur le bouton ci-dessous pour continuer votre demande :</p>
+        <p>Cliquez sur le bouton ci-dessous pour {{ $linkAction }} :</p>
         
         <p style="text-align: center;">
             <a href="{{ $accessUrl }}" class="button" style="display:inline-block;background-color:#2d5a27;color:#ffffff!important;padding:15px 30px;text-decoration:none;border-radius:5px;font-weight:bold;">Demander un cadeau</a>

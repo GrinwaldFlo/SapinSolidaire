@@ -451,6 +451,19 @@ it('LIM-10 : limite d\'années consécutives', function () {
             ->browser->see('Conditions')->see("Nombre d'années consécutives");
     });
 
+    $scenario->step("L'administrateur invite à la nouvelle saison la famille qui peut recevoir un cadeau, pas l'autre", ['EXI-RLC-03'], function () use ($regular, $refusedOnce) {
+        $admin = StaffActor::admin();
+        $admin->open('/admin/relances?tab=new-season', $regular->lastName)
+            ->browser->see("Limite d'années consécutives atteinte")
+            ->check(sprintf('input[value="%s"]', $refusedOnce->model()->id))
+            ->clickAndConfirm("Envoyer l'invitation")
+            ->see('Invitation envoyée à 1 famille(s)');
+        expect($admin->browser->script(sprintf('() => document.querySelector(\'input[value="%s"]\').disabled', $regular->model()->id)))->toBeTrue();
+
+        $mail = Mailbox::latestFor($refusedOnce->email, 'Les inscriptions sont ouvertes')->assertContains('4 jours');
+        BrowserSession::open($mail->formLink())->see('Conditions');
+    });
+
     $scenario->finish();
 });
 

@@ -157,11 +157,27 @@ L'équipe Sapin Solidaire
 
 ---
 
+### 6. Invitation à la nouvelle saison
+
+**Déclencheur** : L'administrateur envoie l'invitation depuis la page Relances (onglet « Nouvelle saison »), une fois la saison ouverte
+
+**Destinataire** : Les familles sélectionnées parmi celles de la saison précédente qui peuvent encore recevoir un cadeau (âge des enfants, années consécutives, famille ni exclue ni déjà inscrite)
+
+**Objet** : Les inscriptions sont ouvertes - {site}
+
+**Contenu** : textes personnalisables (sujet, introduction, conclusion ; `{famille}` et `{saison}` disponibles), bouton vers le formulaire
+
+**Variables** :
+- Lien : `/cadeau/{token}`, valable 4 jours à partir de l'envoi
+
+---
+
 ## Récapitulatif
 
 | E-mail | Déclencheur | Statut associé |
 |--------|-------------|----------------|
 | Lien d'accès | Saisie e-mail famille | - |
+| Invitation à la nouvelle saison | Envoi par administrateur | - |
 | Demande de correction | Refus par validateur | `rejected` |
 | Refus définitif | Refus définitif par validateur | `rejected_final` |
 | Demande complète | Impression des cartes (une fois par famille) | `printed` |

@@ -2,7 +2,7 @@ Bonjour,
 
 {!! $introText !!}
 
-Utilisez le lien ci-dessous pour continuer votre demande :
+Utilisez le lien ci-dessous pour {{ $linkAction }} :
 {!! $accessUrl !!}
 
 Ce lien est valable pendant {{ \App\Models\EmailToken::VALIDITY_DAYS }} jours.

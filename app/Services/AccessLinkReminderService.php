@@ -36,7 +36,7 @@ class AccessLinkReminderService
      */
     public function unusedLinks(Season $season): Collection
     {
-        $requests = $this->sentMailsQuery($season, SentMailLog::PURPOSE_ACCESS_LINK)
+        $requests = SentMailLog::sentSinceByEmail(SentMailLog::PURPOSE_ACCESS_LINK, $season->start_date)
             ->selectRaw('MAX(recipient_email) as email, COUNT(*) as request_count, MAX(created_at) as last_requested_at')
             ->get();
 
@@ -46,7 +46,7 @@ class AccessLinkReminderService
 
         $keys = $requests->pluck('email_key')->all();
         $families = $this->families($season, $keys);
-        $reminders = $this->sentMailsQuery($season, SentMailLog::PURPOSE_ACCESS_LINK_REMINDER, $keys)
+        $reminders = SentMailLog::sentSinceByEmail(SentMailLog::PURPOSE_ACCESS_LINK_REMINDER, $season->start_date, $keys)
             ->selectRaw('MAX(created_at) as last_reminder_at')
             ->pluck('last_reminder_at', 'email_key');
         // Expired tokens (not deleted yet) no longer tell anything; the latest token wins
@@ -120,21 +120,6 @@ class AccessLinkReminderService
         }
 
         return $sent;
-    }
-
-    /**
-     * Mails of a purpose sent since the season start, grouped by email (case-insensitive).
-     *
-     * @param  array<int, string>|null  $keys
-     */
-    private function sentMailsQuery(Season $season, string $purpose, ?array $keys = null)
-    {
-        return SentMailLog::query()
-            ->selectRaw('LOWER(recipient_email) as email_key')
-            ->where('purpose', $purpose)
-            ->where('created_at', '>=', $season->start_date->copy()->startOfDay())
-            ->when($keys !== null, fn ($query) => $query->whereIn(DB::raw('LOWER(recipient_email)'), $keys))
-            ->groupByRaw('LOWER(recipient_email)');
     }
 
     /**

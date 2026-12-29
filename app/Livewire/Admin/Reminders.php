@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Livewire\Admin\Concerns\InvitesFamiliesToNewSeason;
 use App\Livewire\Admin\Concerns\SendsRejectionEmail;
 use App\Models\Child;
 use App\Models\EmailToken;
@@ -27,11 +28,13 @@ use Livewire\Component;
  * - families and children waiting for a correction (status "Refusé"): the selected ones receive
  *   their correction request again, with their access link (valid 4 days from now);
  * - emails that requested an access link without registering a request: the selected ones
- *   receive a reminder with their access link (valid 4 days from now).
+ *   receive a reminder with their access link (valid 4 days from now);
+ * - families of the previous season, invited to ask for a gift again (InvitesFamiliesToNewSeason).
  * Plus a list of every family (all seasons), filtered on the seasons in which it made a request.
  */
 class Reminders extends Component
 {
+    use InvitesFamiliesToNewSeason;
     use SendsRejectionEmail;
 
     public const LIST_REQUESTS = 'requests';
@@ -40,9 +43,11 @@ class Reminders extends Component
 
     public const LIST_ACCESS_LINKS = 'access-links';
 
+    public const LIST_NEW_SEASON = 'new-season';
+
     public const LIST_FAMILIES = 'families';
 
-    public const TABS = [self::LIST_REQUESTS, self::LIST_CHILDREN, self::LIST_ACCESS_LINKS, self::LIST_FAMILIES];
+    public const TABS = [self::LIST_REQUESTS, self::LIST_CHILDREN, self::LIST_ACCESS_LINKS, self::LIST_NEW_SEASON, self::LIST_FAMILIES];
 
     #[Url]
     public string $tab = self::LIST_REQUESTS;
@@ -168,6 +173,7 @@ class Reminders extends Component
             self::LIST_ACCESS_LINKS => $this->unusedAccessLinks
                 ->filter(fn (UnusedAccessLink $link) => $link->canBeReminded())
                 ->pluck('email')->all(),
+            self::LIST_NEW_SEASON => $this->familyIdsWaitingForInvitation()->all(),
             self::LIST_REQUESTS => self::withComment($this->rejectedRequestsQuery())->pluck('id')->map(fn ($id) => (string) $id)->all(),
             default => self::withComment($this->rejectedChildrenQuery())->pluck('id')->map(fn ($id) => (string) $id)->all(),
         };
@@ -181,6 +187,7 @@ class Reminders extends Component
             self::LIST_REQUESTS => 'selectedRequestIds',
             self::LIST_CHILDREN => 'selectedChildIds',
             self::LIST_ACCESS_LINKS => 'selectedEmails',
+            self::LIST_NEW_SEASON => 'selectedFamilyIds',
             default => null,
         };
     }
@@ -379,12 +386,16 @@ class Reminders extends Component
         $selectedChildCount = $children->pluck('id')->intersect($this->selectedChildIds)->count();
         $selectableEmails = $accessLinks->filter(fn (UnusedAccessLink $link) => $link->canBeReminded())->pluck('email');
 
+        $newSeason = $this->newSeasonViewData();
+
         return view('livewire.admin.reminders', [
+            ...$newSeason,
             'activeSeason' => $this->activeSeason,
             'tabs' => [
                 self::LIST_REQUESTS => "Familles refusées ({$requests->count()})",
                 self::LIST_CHILDREN => "Enfants refusés ({$children->count()})",
                 self::LIST_ACCESS_LINKS => "Liens demandés non utilisés ({$accessLinks->count()})",
+                self::LIST_NEW_SEASON => "Nouvelle saison ({$newSeason['invitableCount']})",
                 self::LIST_FAMILIES => "Familles par saison ({$familyCount})",
             ],
             'currentTab' => $currentTab,

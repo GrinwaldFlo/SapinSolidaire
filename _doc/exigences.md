@@ -141,6 +141,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 |---|---|
 | EXI-RLC-01 | L'administrateur peut renvoyer une demande de correction aux familles et enfants « Refusé » (même commentaire, lien d'accès valable 4 jours à partir de l'envoi). |
 | EXI-RLC-02 | L'administrateur peut relancer les adresses qui ont demandé un lien sans s'inscrire ; un lien déjà ouvert ou relancé récemment ne peut pas être relancé. |
+| EXI-RLC-03 | Une fois la nouvelle saison ouverte, l'administrateur peut inviter les familles de la saison précédente à demander un cadeau (lien d'accès valable 4 jours, texte personnalisable). Une famille déjà inscrite, exclue, à la limite d'années consécutives ou sans enfant ayant encore l'âge requis est listée avec le motif et ne peut pas être invitée. |
 
 ## Doublons de familles
 
