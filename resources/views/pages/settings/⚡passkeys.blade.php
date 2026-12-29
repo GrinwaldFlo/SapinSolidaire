@@ -71,6 +71,8 @@ new class extends Component {
 
                 <p x-show="! supported" x-cloak class="notice-warning">{{ __('This browser does not support passkeys.') }}</p>
             </div>
+
+            <livewire:pages::settings.two-factor.trusted-devices />
         </div>
     </x-pages::settings.layout>
 </section>

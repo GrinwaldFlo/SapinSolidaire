@@ -102,7 +102,8 @@
     "Receive a code by email": "Recevoir un code par e-mail",
     "Authenticator app": "Application d'authentification",
     "Trusted devices": "Appareils de confiance",
-    "No code is asked on these devices for :days days after each login.": "Aucun code n'est demandé sur ces appareils pendant les :days jours suivant chaque connexion.",
+    "Neither code nor passkey is asked on these devices for :days days after each login.": "Ni code ni clé d'accès n'est demandé sur ces appareils pendant les :days jours suivant chaque connexion.",
+    "\"Remember me\" also applies to the passkey.": "« Se souvenir de moi » s'applique aussi à la clé d'accès.",
     "This device": "Cet appareil",
     "Last login on :date": "Dernière connexion le :date",
     "Forget": "Oublier"

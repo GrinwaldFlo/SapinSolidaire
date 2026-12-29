@@ -317,7 +317,7 @@ test('the reset command removes the codes by email and the devices', function ()
     expect($this->admin->fresh()->hasSecondFactor())->toBeFalse()->and(TrustedDevice::count())->toBe(0);
 });
 
-test('the devices are forgotten only once no code method is left', function () {
+test('the devices are forgotten only once no second factor is left', function () {
     $user = User::factory()->withTwoFactor()->create();
     trustThisBrowser($user);
     $this->actingAs($user = $user->fresh());

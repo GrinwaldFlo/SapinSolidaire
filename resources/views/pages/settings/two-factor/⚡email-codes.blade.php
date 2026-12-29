@@ -61,7 +61,7 @@ new class extends Component {
     {
         $user = Auth::user();
         $user->forceFill(['email_code_confirmed_at' => null])->save();
-        $trustedDevices->forgetUnlessCodesRemain($user);
+        $trustedDevices->forgetUnlessSecondFactorRemains($user);
 
         $this->enabled = false;
         $this->dispatch('trusted-devices-changed');

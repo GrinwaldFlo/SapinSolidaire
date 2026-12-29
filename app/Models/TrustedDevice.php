@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Browser where the user already gave a 2FA code: the password is enough there (App\Services\TrustedDevices).
+ * Browser where the user already proved a second factor: the password is enough there (App\Services\TrustedDevices).
  */
 class TrustedDevice extends Model
 {

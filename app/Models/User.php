@@ -134,7 +134,7 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * Browsers where no code is asked (App\Services\TrustedDevices).
+     * Browsers where no second factor is asked (App\Services\TrustedDevices).
      */
     public function trustedDevices(): HasMany
     {

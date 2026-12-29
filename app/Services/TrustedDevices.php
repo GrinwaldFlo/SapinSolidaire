@@ -9,13 +9,13 @@ use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 
 /**
- * Browsers that do not ask for a 2FA code again: a cookie holds a random token, only its hash is stored.
+ * Browsers that do not ask for the second factor (2FA code or passkey) again: a cookie holds a random token, only its hash is stored.
  * The trust ends TrustedDevice::VALIDITY_DAYS after the last login, or when the device is forgotten.
  */
 class TrustedDevices
 {
     /**
-     * The user just gave a valid code in this browser.
+     * The user just proved a second factor in this browser.
      */
     public function trust(User $user): void
     {
@@ -65,11 +65,11 @@ class TrustedDevices
     }
 
     /**
-     * A way to receive codes was removed: without any other, the devices must not stay trusted.
+     * A second factor was removed: without any other, the devices must not stay trusted.
      */
-    public function forgetUnlessCodesRemain(User $user): void
+    public function forgetUnlessSecondFactorRemains(User $user): void
     {
-        if (! $user->usesCodes()) {
+        if (! $user->hasSecondFactor()) {
             $this->forgetAll($user);
         }
     }

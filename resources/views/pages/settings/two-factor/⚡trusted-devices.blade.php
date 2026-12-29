@@ -9,7 +9,7 @@ use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Devices where no 2FA code is asked.
+ * Devices where no second factor is asked.
  */
 new class extends Component {
     #[Computed]
@@ -40,7 +40,7 @@ new class extends Component {
 <div class="page-stack">
     @if($this->devices->isNotEmpty())
         <flux:heading size="lg" level="3">{{ __('Trusted devices') }}</flux:heading>
-        <flux:text>{{ __('No code is asked on these devices for :days days after each login.', ['days' => TrustedDevice::VALIDITY_DAYS]) }}</flux:text>
+        <flux:text>{{ __('Neither code nor passkey is asked on these devices for :days days after each login.', ['days' => TrustedDevice::VALIDITY_DAYS]) }}</flux:text>
 
         <ul class="passkey-list">
             @foreach($this->devices as $device)
