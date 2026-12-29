@@ -298,8 +298,8 @@ class CustomText
                 ],
             ],
             'mail_gift_received' => [
-                'title' => 'E-mail : cadeaux prêts (confirmation)',
-                'tab' => 'Cadeaux prêts',
+                'title' => 'E-mail : cadeaux prêts (convocation)',
+                'tab' => 'Convocation',
                 'texts' => [
                     self::MAIL_GIFT_RECEIVED_SUBJECT => [
                         'label' => 'Sujet',
