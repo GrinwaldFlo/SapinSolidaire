@@ -20,6 +20,13 @@ return [
     // Copy of the last report (index.html, screenshots, mails) to share, served at APP_URL/rapport-tests
     'public_path' => public_path('rapport-tests'),
 
+    // Subfolder of "path" holding the mails, screenshots and journal of a run that must not replace those
+    // of the last test run (set by system-test:guide for its own process and for the Pest process)
+    'run_folder' => env('SYSTEM_TESTS_RUN_FOLDER', ''),
+
+    // Copy of the last illustrated guide (index.html, screenshots) to share, served at APP_URL/guide
+    'guide_public_path' => public_path('guide'),
+
     // Every family and staff account created by the tests uses this domain
     'email_domain' => 'systemtest.invalid',
 

@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\Season;
 use App\Models\Setting;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
@@ -13,8 +14,8 @@ use RuntimeException;
  * Prepares the development database for a system test run and restores it afterwards.
  *
  * - Settings: saved, then restored as they were (the tests change them freely).
- * - Seasons: real seasons that are active or in the future are moved 100 years back,
- *   so the test seasons are the only ones the application sees; their dates are restored.
+ * - Seasons: every real season is moved 100 years back, so the test seasons are the only recent ones
+ *   (active season, but also previous season and consecutive years); their dates are restored.
  * - A test admin account (every role) is created; it is removed by the cleanup.
  */
 class SystemTestEnvironment
@@ -37,13 +38,17 @@ class SystemTestEnvironment
         SystemTestPaths::emptyFolder(SystemTestPaths::screenshots());
         SystemTestPaths::emptyFolder(dirname(SystemTestPaths::journal()));
 
+        $seasons = $this->realSeasons();
         $snapshot = [
             'taken_at' => now()->toIso8601String(),
             'settings' => Setting::pluck('value', 'key')->all(),
-            'seasons' => $this->moveRealSeasonsAway(),
+            'seasons' => $this->seasonDates($seasons),
         ];
 
         file_put_contents(SystemTestPaths::snapshot(), json_encode($snapshot, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        // Only once their dates are saved: a run stopped here can still be restored
+        $this->moveAway($seasons);
 
         $this->createAdmin();
     }
@@ -78,32 +83,38 @@ class SystemTestEnvironment
     }
 
     /**
-     * Move the active and future real seasons far in the past.
-     *
-     * @return array<string, array<string, ?string>> Original dates per season id
+     * @return Collection<int, Season>
      */
-    private function moveRealSeasonsAway(): array
+    private function realSeasons(): Collection
     {
-        $saved = [];
-        $seasons = Season::where('end_date', '>=', now()->subDay()->toDateString())
-            ->where('name', 'not like', config('system_tests.season_prefix').'%')
-            ->get();
+        return Season::where('name', 'not like', config('system_tests.season_prefix').'%')->get();
+    }
 
+    /**
+     * @param  Collection<int, Season>  $seasons
+     * @return array<string, array<string, ?string>> Dates per season id
+     */
+    private function seasonDates(Collection $seasons): array
+    {
+        return $seasons->mapWithKeys(fn (Season $season): array => [$season->id => [
+            'start_date' => $season->start_date?->toDateString(),
+            'end_date' => $season->end_date?->toDateString(),
+            'modification_deadline' => $season->modification_deadline?->toDateString(),
+        ]])->all();
+    }
+
+    /**
+     * @param  Collection<int, Season>  $seasons
+     */
+    private function moveAway(Collection $seasons): void
+    {
         foreach ($seasons as $season) {
-            $saved[$season->id] = [
-                'start_date' => $season->start_date?->toDateString(),
-                'end_date' => $season->end_date?->toDateString(),
-                'modification_deadline' => $season->modification_deadline?->toDateString(),
-            ];
-
             $season->update([
                 'start_date' => $season->start_date->subYears(self::MOVED_SEASON_YEARS),
                 'end_date' => $season->end_date->subYears(self::MOVED_SEASON_YEARS),
                 'modification_deadline' => $season->modification_deadline?->subYears(self::MOVED_SEASON_YEARS),
             ]);
         }
-
-        return $saved;
     }
 
     /**

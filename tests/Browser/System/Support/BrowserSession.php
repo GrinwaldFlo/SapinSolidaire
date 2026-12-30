@@ -265,13 +265,18 @@ final class BrowserSession
     }
 
     /**
-     * Full page screenshot stored with the run; returns its path relative to the run folder.
+     * Screenshot stored with the run (full page, or only the element matching the selector);
+     * returns its path relative to the run folder.
      */
-    public function screenshot(string $name): string
+    public function screenshot(string $name, ?string $selector = null): string
     {
         $filename = sprintf('%03d-%s', ++self::$screenshotCounter, preg_replace('/[^a-z0-9-]+/i', '-', $name));
 
-        $this->page->screenshot(true, $filename);
+        if ($selector === null) {
+            $this->page->screenshot(true, $filename);
+        } else {
+            $this->page->screenshotElement($selector, $filename);
+        }
 
         $source = Screenshot::path($filename);
         $target = SystemTestPaths::screenshots(basename($source));

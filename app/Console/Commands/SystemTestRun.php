@@ -6,9 +6,8 @@ use App\SystemTests\Report\SystemTestReport;
 use App\SystemTests\SystemTestEnvironment;
 use App\SystemTests\SystemTestGuard;
 use App\SystemTests\SystemTestPaths;
-use Dotenv\Dotenv;
+use App\SystemTests\SystemTestRunner;
 use Illuminate\Console\Command;
-use Symfony\Component\Process\Process;
 
 /**
  * Full system test run: prepare the database, run the browser tests, clean up, write the report.
@@ -23,18 +22,23 @@ class SystemTestRun extends Command
 
     protected $description = 'Lance les tests système (navigateur) sur la base locale et génère le rapport HTML';
 
-    public function handle(SystemTestEnvironment $environment, SystemTestReport $report): int
+    public function handle(SystemTestEnvironment $environment, SystemTestReport $report, SystemTestRunner $runner): int
     {
         SystemTestGuard::ensureAllowed();
 
         if (! $this->option('no-build') && ! is_file(public_path('hot'))) {
-            $this->components->task('Compilation des assets', fn () => $this->runProcess(['npm', 'run', 'build'], quiet: true) === 0);
+            $this->components->task('Compilation des assets', fn () => $runner->buildAssets());
         }
 
         $this->components->task('Préparation de la base', fn () => $environment->prepare());
 
         $startedAt = now();
-        $exitCode = $this->runProcess($this->pestCommand(), environment: $this->withoutLoadedDotenv());
+        $exitCode = $runner->pest(
+            SystemTestRunner::SUITE_TESTS,
+            $this->output->write(...),
+            $this->option('filter'),
+            (bool) $this->option('headed')
+        );
         $finishedAt = now();
 
         if ($this->option('keep')) {
@@ -48,52 +52,5 @@ class SystemTestRun extends Command
         $this->info('Copie à partager : '.SystemTestPaths::publishedReport().' ('.rtrim(config('app.url'), '/').'/rapport-tests/)');
 
         return $exitCode === 0 ? self::SUCCESS : self::FAILURE;
-    }
-
-    /**
-     * @return array<int, string>
-     */
-    private function pestCommand(): array
-    {
-        $command = [PHP_BINARY, base_path('vendor/bin/pest'), '-c', base_path('phpunit.system.xml'), '--log-junit', SystemTestPaths::junit()];
-
-        if ($filter = $this->option('filter')) {
-            array_push($command, '--filter', $filter);
-        }
-
-        if ($this->option('headed')) {
-            $command[] = '--headed';
-        }
-
-        return $command;
-    }
-
-    /**
-     * Variables loaded from .env by this artisan process, removed for the Pest process: inherited,
-     * they would win over the overrides of phpunit.system.xml (Laravel reads $_SERVER first),
-     * e.g. MAIL_MAILER=smtp would really send the test emails.
-     *
-     * @return array<string, false>
-     */
-    private function withoutLoadedDotenv(): array
-    {
-        $variables = Dotenv::parse((string) file_get_contents(base_path('.env')));
-
-        return array_fill_keys(array_keys($variables), false);
-    }
-
-    /**
-     * @param  array<int, string>  $command
-     * @param  array<string, string|false>  $environment  false removes an inherited variable
-     */
-    private function runProcess(array $command, bool $quiet = false, array $environment = []): int
-    {
-        $process = new Process($command, base_path(), $environment, timeout: null);
-
-        return $process->run(function (string $type, string $output) use ($quiet): void {
-            if (! $quiet) {
-                $this->output->write($output);
-            }
-        });
     }
 }

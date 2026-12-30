@@ -13,6 +13,17 @@ final class SystemTestPaths
     }
 
     /**
+     * Folder of the current run (config system_tests.run_folder): the base folder for the tests,
+     * a subfolder for the guide. The snapshot stays in the base folder, shared by every kind of run.
+     */
+    public static function run(string $file): string
+    {
+        $folder = trim((string) config('system_tests.run_folder'), '/');
+
+        return self::base(($folder !== '' ? $folder.'/' : '').ltrim($file, '/'));
+    }
+
+    /**
      * Emails written by the "file" mailer.
      */
     public static function mails(): string
@@ -22,7 +33,7 @@ final class SystemTestPaths
 
     public static function screenshots(string $file = ''): string
     {
-        return self::base('screenshots'.($file !== '' ? '/'.$file : ''));
+        return self::run('screenshots'.($file !== '' ? '/'.$file : ''));
     }
 
     /**
@@ -30,12 +41,12 @@ final class SystemTestPaths
      */
     public static function journal(): string
     {
-        return self::base('resultats/journal.jsonl');
+        return self::run('resultats/journal.jsonl');
     }
 
     public static function junit(): string
     {
-        return self::base('resultats/junit.xml');
+        return self::run('resultats/junit.xml');
     }
 
     /**

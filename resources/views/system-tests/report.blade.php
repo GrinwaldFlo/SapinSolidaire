@@ -288,7 +288,7 @@
 
     <h2>Limites connues des tests</h2>
     <ul class="limitations">
-        <li>Les tests tournent sur la base de développement locale ; les saisons actives ou futures y sont temporairement décalées de 100 ans pendant le passage, puis restaurées.</li>
+        <li>Les tests tournent sur la base de développement locale ; les vraies saisons y sont temporairement décalées de 100 ans pendant le passage, puis restaurées.</li>
         <li>Le transfert HTTP du justificatif (envoi multipart) n'est pas exercé : le serveur intégré de Pest ne transmet pas les fichiers. Le fichier est déposé dans le stockage temporaire de Livewire puis remis au composant comme après un envoi réel (validation, enregistrement et accès restent testés).</li>
         <li>L'application est servie par le processus de test (serveur intégré de Pest) : la session et l'utilisateur connecté sont reconstruits à chaque requête pour que chaque onglet (famille, administrateur, accueil) ait sa propre session, comme sur un vrai serveur.</li>
         <li>Les e-mails sont envoyés par la file d'attente (file dédiée aux tests) puis écrits dans un dossier : le transport SMTP et la copie IMAP ne sont pas testés.</li>

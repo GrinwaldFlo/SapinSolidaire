@@ -58,26 +58,8 @@ it('déroule une saison complète sans incident', function () {
     $admin = $scenario->step("L'administrateur de test se connecte", ['EXI-ROL-01'], fn () => StaffActor::admin());
 
     $scenario->step("L'administrateur crée la saison avec une plage de retrait", ['EXI-SAI-01', 'EXI-SAI-02'], function () use ($admin) {
-        $pickupStart = now()->addDays(20)->setTime(14, 0);
-
-        $admin->open('/admin/saisons', 'Gestion des saisons')
-            ->browser->clickButton('Nouvelle saison')
-            ->fill(BrowserSession::model('name'), TestSeason::name('Parcours nominal'))
-            ->fill(BrowserSession::model('startDate'), now()->toDateString())
-            ->fill(BrowserSession::model('endDate'), now()->addDays(30)->toDateString())
-            ->fill(BrowserSession::model('modificationDeadline'), now()->addDays(10)->toDateString())
-            ->fill(BrowserSession::model('pickupAddress'), TestSeason::PICKUP_ADDRESS)
-            ->fill(BrowserSession::model('familyLimitPerSlot'), 2)
-            ->fill(BrowserSession::model('slotDurationMinutes'), 30)
-            ->fill(BrowserSession::model('responsibleName'), TestSeason::RESPONSIBLE_NAME)
-            ->fill(BrowserSession::model('responsiblePhone'), TestSeason::RESPONSIBLE_PHONE)
-            ->fill(BrowserSession::model('responsibleEmail'), TestSeason::RESPONSIBLE_EMAIL)
-            ->clickButton('Ajouter une plage')
-            ->fill(BrowserSession::model('pickupEntries.0.start_datetime'), $pickupStart->format('Y-m-d\TH:i'))
-            ->fill(BrowserSession::model('pickupEntries.0.end_datetime'), $pickupStart->addHours(2)->format('Y-m-d\TH:i'))
-            ->clickButton('Créer')
-            ->see('Saison créée avec succès')
-            ->see(TestSeason::name('Parcours nominal'));
+        $name = TestSeason::name('Parcours nominal');
+        $admin->fillSeasonForm($name)->saveNewSeason($name);
 
         $season = Season::getActive();
         expect($season?->name)->toBe(TestSeason::name('Parcours nominal'))

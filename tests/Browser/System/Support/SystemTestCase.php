@@ -4,6 +4,7 @@ namespace Tests\Browser\System\Support;
 
 use App\SystemTests\SystemTestCleaner;
 use App\SystemTests\SystemTestGuard;
+use App\SystemTests\SystemTestPaths;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -26,6 +27,16 @@ abstract class SystemTestCase extends TestCase
      */
     public const UPLOAD_ROUTE = '/__system-test/livewire-upload';
 
+    /**
+     * Test-only route showing the HTML version of an email of the run as a page (see mailPath()).
+     */
+    private const MAIL_ROUTE = '/__system-test/mail';
+
+    public static function mailPath(SentMail $mail): string
+    {
+        return self::MAIL_ROUTE.'/'.$mail->file;
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -33,6 +44,7 @@ abstract class SystemTestCase extends TestCase
         SystemTestGuard::ensurePrepared();
         SystemTestGuard::ensureSafeMailing();
         $this->registerUploadRoute();
+        Route::get(self::MAIL_ROUTE.'/{file}', fn (string $file) => response(SentMail::fromFile(SystemTestPaths::mails().'/'.basename($file))->html));
         $this->app->make(HttpKernel::class)
             ->prependMiddleware(IsolateSessionPerRequest::class)
             ->prependMiddleware(KeepSlowResponseConnection::class);

@@ -22,6 +22,8 @@ final class Mailbox
             'connection' => 'database',
             '--queue' => config('system_tests.queue'),
             '--stop-when-empty' => true,
+            // Default: 3 seconds asleep on the empty queue before stopping
+            '--sleep' => 0,
             '--tries' => 1,
         ]);
     }
