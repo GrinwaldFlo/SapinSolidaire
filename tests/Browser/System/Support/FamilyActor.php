@@ -33,11 +33,20 @@ final class FamilyActor
 
     public function requestAccessLink(): self
     {
+        return $this->fillAccessLinkForm()->sendAccessLinkForm();
+    }
+
+    public function fillAccessLinkForm(): self
+    {
         $this->browser = BrowserSession::open('/');
-        $this->browser->see('Demande de cadeau')
-            ->fill('#email', $this->family->email)
-            ->clickButton("Recevoir le lien d'accès")
-            ->see('E-mail envoyé');
+        $this->browser->see('Demande de cadeau')->fill('#email', $this->family->email);
+
+        return $this;
+    }
+
+    public function sendAccessLinkForm(): self
+    {
+        $this->browser->clickButton("Recevoir le lien d'accès")->see('E-mail envoyé');
 
         return $this;
     }
@@ -61,20 +70,49 @@ final class FamilyActor
     {
         $this->browser->see('Conditions');
 
+        return $this->acceptConsecutiveYears()->acceptPickup()->chooseCity()->confirmCity();
+    }
+
+    public function acceptConsecutiveYears(): self
+    {
         if (TestSettings::MAX_CONSECUTIVE_YEARS > 0) {
             $this->browser->see("Nombre d'années consécutives")->clickButton("J'ai compris");
         }
 
-        $this->browser->see('Retrait du cadeau')->clickButton('Je confirme')
-            ->see('Zone géographique')
-            ->select(BrowserSession::model('selectedCity'), $this->family->city)
-            ->clickButton('Je confirme')
-            ->see('Informations de la famille');
+        $this->browser->see('Retrait du cadeau');
+
+        return $this;
+    }
+
+    public function acceptPickup(): self
+    {
+        $this->browser->clickButton('Je confirme')->see('Zone géographique');
+
+        return $this;
+    }
+
+    public function chooseCity(): self
+    {
+        $this->browser->select(BrowserSession::model('selectedCity'), $this->family->city);
+
+        return $this;
+    }
+
+    public function confirmCity(): self
+    {
+        $this->browser->clickButton('Je confirme')->see('Informations de la famille');
 
         return $this;
     }
 
     public function fillFamilyInformation(): self
+    {
+        $this->fillFamilyFields()->browser->clickButton('Continuer');
+
+        return $this;
+    }
+
+    public function fillFamilyFields(): self
     {
         $this->browser
             ->fill('#firstNameWizard', $this->family->firstName)
@@ -82,18 +120,22 @@ final class FamilyActor
             ->fill('#streetNameWizard', $this->family->streetName)
             ->fill('#houseNoWizard', $this->family->houseNo)
             ->fill('#postalCodeWizard', $this->family->postalCode)
-            ->fill('#phoneWizard', $this->family->phone)
-            ->clickButton('Continuer');
+            ->fill('#phoneWizard', $this->family->phone);
 
         return $this;
     }
 
     public function uploadProof(): self
     {
+        $this->attachProof()->browser->clickButton('Continuer')->see('Demande anonyme');
+
+        return $this;
+    }
+
+    public function attachProof(): self
+    {
         $this->browser->see('prouvant votre adresse')
-            ->attach('#proofOfHabitationWizard', realpath(self::PROOF_FILE))
-            ->clickButton('Continuer')
-            ->see('Demande anonyme');
+            ->attach('#proofOfHabitationWizard', realpath(self::PROOF_FILE));
 
         return $this;
     }

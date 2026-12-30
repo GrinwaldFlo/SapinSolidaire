@@ -129,7 +129,7 @@
                                 </td>
                             @endforeach
                             <td class="table-cell-muted">
-                                {{ $dismissal->created_at->format('d.m.Y H:i') }}
+                                {{ \App\Support\LocalTime::format($dismissal->created_at) }}
                                 @if($dismissal->user)
                                     <div class="cell-subtext">par {{ $dismissal->user->name }}</div>
                                 @endif

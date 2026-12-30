@@ -69,6 +69,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@php artisan system-test:run --ansi"
         ],
+        "guide": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan system-test:guide --ansi"
+        ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"

@@ -51,32 +51,33 @@ function submitEmailCode(string $code): TestResponse
 }
 
 /**
- * New session in the same browser: only the cookies of the given response are kept.
+ * New session in the same browser: only the trusted device cookie of the given response is kept (as after a logout),
+ * and the "remember me" one if asked.
  */
-function reopenBrowser(?TestResponse $response = null): void
+function reopenBrowser(?TestResponse $response = null, bool $loggedOut = true): void
 {
     test()->flushSession();
     Auth::forgetGuards();
 
     foreach ($response?->headers->getCookies() ?? [] as $cookie) {
-        if (str_starts_with($cookie->getName(), 'trusted_device_') || str_starts_with($cookie->getName(), 'remember_web_')) {
+        if (str_starts_with($cookie->getName(), 'trusted_device_') || (! $loggedOut && str_starts_with($cookie->getName(), 'remember_web_'))) {
             test()->withCookie($cookie->getName(), $response->getCookie($cookie->getName())->getValue());
         }
     }
 }
 
 /**
- * Log in with a code, then close the browser: its next login comes from a trusted device.
+ * Log in with a code and "remember me", then log out: the next login of the browser comes from a trusted device.
  */
-function trustThisBrowser(User $user, array $loginData = []): TestResponse
+function trustThisBrowser(User $user, bool $loggedOut = true): TestResponse
 {
     enableEmailCodes($user);
-    logInWithPassword($user, $loginData);
+    logInWithPassword($user, ['remember' => 'on']);
     if ($user->hasEnabledTwoFactorAuthentication()) {
         test()->post(route('email-code.send'));
     }
     $response = submitEmailCode(lastEmailCode());
-    reopenBrowser($response);
+    reopenBrowser($response, $loggedOut);
 
     return $response;
 }
@@ -92,7 +93,7 @@ test('an admin without second factor can choose codes by email', function () {
 
     $component->set('code', lastEmailCode())->call('confirm')->assertHasNoErrors()->assertSet('enabled', true);
     expect($this->admin->fresh()->hasEmailCodesEnabled())->toBeTrue()
-        ->and($this->admin->trustedDevices()->count())->toBe(1);
+        ->and($this->admin->trustedDevices()->count())->toBe(0);
 
     $this->get(route('admin.users'))->assertOk();
 });
@@ -262,20 +263,35 @@ test('the code is asked on another browser, and to another user of the same brow
     $this->assertGuest();
 });
 
-test('a code of the authenticator app also makes the device trusted', function () {
+test('a code of the authenticator app also makes the device trusted, only with "remember me"', function (bool $remember) {
     $user = User::factory()->withTwoFactor()->create();
-    logInWithPassword($user);
-    reopenBrowser($this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1']));
+    logInWithPassword($user, ['remember' => $remember]);
+    $response = $this->post(route('two-factor.login.store'), ['recovery_code' => 'recovery-code-1']);
+    $this->assertAuthenticatedAs($user);
+    reopenBrowser($response);
 
     logInWithPassword($user);
-    $this->assertAuthenticatedAs($user);
+    $remember ? $this->assertAuthenticatedAs($user) : $this->assertGuest();
+    expect(TrustedDevice::count())->toBe($remember ? 1 : 0);
+})->with(['checked' => true, 'not checked' => false]);
+
+test('a former "remember me" cookie does not make the device trusted when a code confirms the session', function () {
+    enableEmailCodes($this->admin);
+    $this->admin->forceFill(['remember_token' => 'current'])->save();
+    $this->actingAs($this->admin)
+        ->withCookie(Auth::guard()->getRecallerName(), $this->admin->id.'|former|'.$this->admin->password)
+        ->post(route('second-factor.code'), ['method' => 'email'])->assertRedirect(route('email-code.show'));
+
+    submitEmailCode(lastEmailCode());
+    $this->assertAuthenticatedAs($this->admin);
+    expect(TrustedDevice::count())->toBe(0);
 });
 
 test('"remember me" opens the site directly on a trusted device only', function () {
-    $response = trustThisBrowser($this->admin, ['remember' => 'on']);
+    $response = trustThisBrowser($this->admin, loggedOut: false);
     $this->get(route('admin.users'))->assertOk();
 
-    reopenBrowser($response);
+    reopenBrowser($response, loggedOut: false);
     TrustedDevice::query()->delete();
     $this->get(route('admin.users'))->assertRedirect(route('second-factor.challenge'));
     $this->get(route('second-factor.challenge'))->assertOk()->assertSee('challenge-email-code-button', false);
@@ -284,6 +300,20 @@ test('"remember me" opens the site directly on a trusted device only', function 
     $this->assertGuest();
     submitEmailCode(lastEmailCode())->assertRedirect(route('admin.users'));
     $this->get(route('admin.users'))->assertOk();
+    // "Remember me" was still valid: trusted again
+    expect(TrustedDevice::count())->toBe(1);
+});
+
+test('without "remember me", the code is asked again at the next login', function () {
+    enableEmailCodes($this->admin);
+    logInWithPassword($this->admin);
+    $response = submitEmailCode(lastEmailCode());
+    $this->assertAuthenticatedAs($this->admin);
+    expect(TrustedDevice::count())->toBe(0);
+
+    reopenBrowser($response);
+    logInWithPassword($this->admin)->assertRedirect(route('email-code.show'));
+    $this->assertGuest();
 });
 
 test('changing the password forgets the devices', function () {
@@ -317,7 +347,7 @@ test('the reset command removes the codes by email and the devices', function ()
     expect($this->admin->fresh()->hasSecondFactor())->toBeFalse()->and(TrustedDevice::count())->toBe(0);
 });
 
-test('the devices are forgotten only once no code method is left', function () {
+test('the devices are forgotten only once no second factor is left', function () {
     $user = User::factory()->withTwoFactor()->create();
     trustThisBrowser($user);
     $this->actingAs($user = $user->fresh());

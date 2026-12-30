@@ -196,6 +196,8 @@ class GiftRequestForm extends Component
 
             $hasRequest = $this->hasRequestForSeason();
             $this->tracksRegistrationFunnel = ! $hasRequest;
+            // Invited families did not request their link: their registration starts here (already counted for the others)
+            $this->recordFunnelStep(RegistrationFunnelCounter::STEP_LINK_REQUESTED);
             $this->recordFunnelStep(RegistrationFunnelCounter::STEP_LINK_OPENED);
 
             $this->blockIfRegistrationClosed($hasRequest);

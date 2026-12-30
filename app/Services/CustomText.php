@@ -46,6 +46,12 @@ class CustomText
 
     public const MAIL_ACCESS_LINK_REMINDER_CLOSING = 'text_mail_access_link_reminder_closing';
 
+    public const MAIL_NEW_SEASON_SUBJECT = 'text_mail_new_season_subject';
+
+    public const MAIL_NEW_SEASON_INTRO = 'text_mail_new_season_intro';
+
+    public const MAIL_NEW_SEASON_CLOSING = 'text_mail_new_season_closing';
+
     public const MAIL_CORRECTION_SUBJECT = 'text_mail_correction_subject';
 
     public const MAIL_CORRECTION_INTRO = 'text_mail_correction_intro';
@@ -68,6 +74,8 @@ class CustomText
 
     public const MAIL_GIFT_RECEIVED_INTRO = 'text_mail_gift_received_intro';
 
+    public const MAIL_GIFT_RECEIVED_HIGHLIGHT = 'text_mail_gift_received_highlight';
+
     public const MAIL_GIFT_RECEIVED_REMINDERS = 'text_mail_gift_received_reminders';
 
     public const MAIL_GIFT_RECEIVED_CLOSING = 'text_mail_gift_received_closing';
@@ -77,6 +85,8 @@ class CustomText
     private const PLACEHOLDER_SITE = ['{site}' => 'Nom du site'];
 
     private const PLACEHOLDER_FAMILY = ['{famille}' => 'Nom de famille'];
+
+    private const PLACEHOLDER_SEASON = ['{saison}' => 'Nom de la nouvelle saison'];
 
     /**
      * Memoized result of definitions() (texts are static, built once per process).
@@ -227,6 +237,31 @@ class CustomText
                     ],
                 ],
             ],
+            'mail_new_season' => [
+                'title' => 'E-mail : invitation à la nouvelle saison',
+                'tab' => 'Nouvelle saison',
+                'texts' => [
+                    self::MAIL_NEW_SEASON_SUBJECT => [
+                        'label' => 'Sujet',
+                        'default' => 'Les inscriptions sont ouvertes - {site}',
+                        'multiline' => false,
+                        'placeholders' => self::PLACEHOLDER_SITE + self::PLACEHOLDER_FAMILY + self::PLACEHOLDER_SEASON,
+                    ],
+                    self::MAIL_NEW_SEASON_INTRO => [
+                        'label' => 'Introduction (avant le lien)',
+                        'default' => "Vous avez fait une demande de cadeau lors de la dernière saison.\nLes inscriptions pour la nouvelle saison sont ouvertes : vous pouvez à nouveau demander un cadeau pour vos enfants.",
+                        'multiline' => true,
+                        'help' => 'Envoyé depuis la page Relances aux familles de la saison précédente qui peuvent encore recevoir un cadeau.',
+                        'placeholders' => self::PLACEHOLDER_FAMILY + self::PLACEHOLDER_SEASON,
+                    ],
+                    self::MAIL_NEW_SEASON_CLOSING => [
+                        'label' => 'Conclusion (après le lien)',
+                        'default' => "Si le lien n'est plus valable, vous pouvez en demander un nouveau sur notre site.\nSi vous ne souhaitez pas faire de demande cette année, vous pouvez ignorer cet e-mail.",
+                        'multiline' => true,
+                        'placeholders' => self::PLACEHOLDER_FAMILY + self::PLACEHOLDER_SEASON,
+                    ],
+                ],
+            ],
             'mail_correction' => [
                 'title' => 'E-mail : demande de correction',
                 'tab' => 'Correction',
@@ -296,8 +331,8 @@ class CustomText
                 ],
             ],
             'mail_gift_received' => [
-                'title' => 'E-mail : cadeaux prêts (confirmation)',
-                'tab' => 'Cadeaux prêts',
+                'title' => 'E-mail : cadeaux prêts (convocation)',
+                'tab' => 'Convocation',
                 'texts' => [
                     self::MAIL_GIFT_RECEIVED_SUBJECT => [
                         'label' => 'Sujet',
@@ -308,6 +343,12 @@ class CustomText
                     self::MAIL_GIFT_RECEIVED_INTRO => [
                         'label' => 'Introduction',
                         'default' => self::FAMILY_MAIL_INTRO,
+                        'multiline' => true,
+                        'placeholders' => self::PLACEHOLDER_FAMILY,
+                    ],
+                    self::MAIL_GIFT_RECEIVED_HIGHLIGHT => [
+                        'label' => 'Message mis en évidence (encadré vert, avant le créneau)',
+                        'default' => 'Les cadeaux sont prêts !',
                         'multiline' => true,
                         'placeholders' => self::PLACEHOLDER_FAMILY,
                     ],

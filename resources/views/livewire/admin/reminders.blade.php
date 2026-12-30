@@ -24,6 +24,8 @@
         <div class="notice-warning">Aucune saison n'est actuellement active.</div>
     @elseif($currentTab === \App\Livewire\Admin\Reminders::LIST_ACCESS_LINKS)
         @include('livewire.admin.partials.access-link-reminders')
+    @elseif($currentTab === \App\Livewire\Admin\Reminders::LIST_NEW_SEASON)
+        @include('livewire.admin.partials.new-season-invitations')
     @else
         @include('livewire.admin.partials.correction-reminders')
     @endif

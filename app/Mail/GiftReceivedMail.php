@@ -68,6 +68,7 @@ class GiftReceivedMail extends Mailable implements ShouldQueue
             with: [
                 'familyName' => $familyName,
                 'introText' => CustomText::get(CustomText::MAIL_GIFT_RECEIVED_INTRO, ['famille' => $familyName]),
+                'highlightText' => CustomText::get(CustomText::MAIL_GIFT_RECEIVED_HIGHLIGHT, ['famille' => $familyName]),
                 'remindersText' => CustomText::get(CustomText::MAIL_GIFT_RECEIVED_REMINDERS),
                 'closingText' => CustomText::get(CustomText::MAIL_GIFT_RECEIVED_CLOSING, ['famille' => $familyName]),
                 'slotDate' => FrenchDate::format($start),

@@ -65,8 +65,8 @@ Le rappel renvoie le même message de demande de correction avec le lien d'accè
                             </div>
                         </td>
                         <td class="table-cell-comment">@linkify($request->rejection_comment)</td>
-                        <td class="table-cell-muted">{{ $request->status_changed_at?->format('d/m/Y H:i') ?? '—' }}</td>
-                        <td class="table-cell-muted">{{ $request->last_family_edit_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                        <td class="table-cell-muted">{{ $request->status_changed_at ? \App\Support\LocalTime::format($request->status_changed_at, 'd/m/Y H:i') : '—' }}</td>
+                        <td class="table-cell-muted">{{ $request->last_family_edit_at ? \App\Support\LocalTime::format($request->last_family_edit_at, 'd/m/Y H:i') : '—' }}</td>
                     </tr>
                 @empty
                     <tr>
@@ -117,8 +117,8 @@ Le rappel renvoie le même message de demande de correction avec le lien d'accè
                         </td>
                         @include('livewire.admin.partials.correction-reminder-family-cells', ['giftRequest' => $child->giftRequest])
                         <td class="table-cell-comment">@linkify($child->rejection_comment)</td>
-                        <td class="table-cell-muted">{{ $child->status_changed_at?->format('d/m/Y H:i') ?? '—' }}</td>
-                        <td class="table-cell-muted">{{ $child->giftRequest->last_family_edit_at?->format('d/m/Y H:i') ?? '—' }}</td>
+                        <td class="table-cell-muted">{{ $child->status_changed_at ? \App\Support\LocalTime::format($child->status_changed_at, 'd/m/Y H:i') : '—' }}</td>
+                        <td class="table-cell-muted">{{ $child->giftRequest->last_family_edit_at ? \App\Support\LocalTime::format($child->giftRequest->last_family_edit_at, 'd/m/Y H:i') : '—' }}</td>
                     </tr>
                 @empty
                     <tr>

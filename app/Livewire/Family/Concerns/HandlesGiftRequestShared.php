@@ -340,7 +340,7 @@ trait HandlesGiftRequestShared
         }
 
         $currentYear = (int) date('Y');
-        $minBirthYear = $currentYear - $this->maxChildAge;
+        $minBirthYear = Child::minBirthYear($this->maxChildAge);
 
         if ($child['birth_year'] === '') {
             if ($shouldShowRequiredErrors) {

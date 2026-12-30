@@ -15,6 +15,10 @@
         <testsuite name="System">
             <directory>tests/Browser/System</directory>
         </testsuite>
+        <!-- Illustrated guide, run by "php artisan system-test:guide" -->
+        <testsuite name="Guide">
+            <directory>tests/Browser/Guide</directory>
+        </testsuite>
     </testsuites>
     <php>
         <!-- Emails are written to storage/app/system-tests/mails instead of being sent -->

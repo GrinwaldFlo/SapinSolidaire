@@ -62,7 +62,7 @@
         <p>@multiline($introText)</p>
 
         <div class="info-box">
-            <strong>Les cadeaux sont prêts !</strong>
+            <strong>@multiline($highlightText)</strong>
         </div>
 
         @if($slotDate && $slotStartTime && $slotEndTime)

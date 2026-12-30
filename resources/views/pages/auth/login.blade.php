@@ -56,6 +56,8 @@
                 {{ __('Log in with a passkey') }}
             </flux:button>
 
+            <p class="field-help">{{ __('"Remember me" also applies to the passkey.') }}</p>
+
             <x-passkey-error />
         </div>
     </div>

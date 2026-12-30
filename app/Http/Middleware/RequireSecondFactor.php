@@ -55,7 +55,7 @@ class RequireSecondFactor
             return $next($request);
         }
 
-        // Session reopened by "remember me" in a browser that already gave a code
+        // Session reopened by "remember me" in a browser that already proved a second factor
         if ($hasSecondFactor && $this->trustedDevices->recognize($user)) {
             $this->secondFactor->markVerified($user);
 

@@ -57,13 +57,13 @@ La relance envoie le lien d'accès, valable {{ \App\Models\EmailToken::VALIDITY_
                             {{ $link->family && trim($link->family->full_name) !== '' ? $link->family->full_name : '—' }}
                         </td>
                         <td class="table-cell-muted">
-                            {{ $link->lastRequestedAt->format('d/m/Y H:i') }}
+                            {{ \App\Support\LocalTime::format($link->lastRequestedAt, 'd/m/Y H:i') }}
                             @if($link->requestCount > 1)
                                 <div class="cell-subtext">{{ $link->requestCount }} demandes de lien</div>
                             @endif
                         </td>
                         <td class="table-cell-muted">{{ $link->linkStatusLabel() }}</td>
-                        <td class="table-cell-muted">{{ $link->lastReminderAt?->format('d/m/Y H:i') ?? '—' }}</td>
+                        <td class="table-cell-muted">{{ $link->lastReminderAt ? \App\Support\LocalTime::format($link->lastReminderAt, 'd/m/Y H:i') : '—' }}</td>
                     </tr>
                 @empty
                     <tr>

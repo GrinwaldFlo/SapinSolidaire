@@ -102,7 +102,8 @@
     "Receive a code by email": "Receive a code by email",
     "Authenticator app": "Authenticator app",
     "Trusted devices": "Trusted devices",
-    "No code is asked on these devices for :days days after each login.": "No code is asked on these devices for :days days after each login.",
+    "Neither code nor passkey is asked on these devices for :days days after each login.": "Neither code nor passkey is asked on these devices for :days days after each login.",
+    "\"Remember me\" also applies to the passkey.": "\"Remember me\" also applies to the passkey.",
     "This device": "This device",
     "Last login on :date": "Last login on :date",
     "Forget": "Forget"

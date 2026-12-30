@@ -5,18 +5,52 @@ namespace App\Services;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Support\BrowserName;
+use Illuminate\Auth\Recaller;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 
 /**
- * Browsers that do not ask for a 2FA code again: a cookie holds a random token, only its hash is stored.
+ * Browsers that do not ask for the second factor (2FA code or passkey) again: a cookie holds a random token, only its hash is stored.
  * The trust ends TrustedDevice::VALIDITY_DAYS after the last login, or when the device is forgotten.
  */
 class TrustedDevices
 {
     /**
-     * The user just gave a valid code in this browser.
+     * The user just proved a second factor in this browser: trusted only if "remember me" was checked at login.
      */
+    public function trustIfRemembered(User $user): void
+    {
+        if ($this->isRemembered($user)) {
+            $this->trust($user);
+        }
+    }
+
+    /**
+     * Whether "remember me" was checked: during a login, in the request (passkey) or kept in the session since the
+     * password (code); once logged in, known from the cookie. A former cookie, no longer valid, does not count.
+     */
+    public function isRemembered(User $user): bool
+    {
+        if (! Auth::check()) {
+            return request()->routeIs('passkey.login')
+                ? request()->boolean('remember')
+                : (bool) session('login.remember', false);
+        }
+
+        $cookie = request()->cookie(Auth::guard()->getRecallerName());
+
+        if (! is_string($cookie)) {
+            return false;
+        }
+
+        $recaller = new Recaller($cookie);
+
+        return $recaller->valid()
+            && $recaller->id() === (string) $user->getAuthIdentifier()
+            && hash_equals((string) $user->getRememberToken(), $recaller->token());
+    }
+
     public function trust(User $user): void
     {
         $device = $this->current($user);
@@ -65,11 +99,11 @@ class TrustedDevices
     }
 
     /**
-     * A way to receive codes was removed: without any other, the devices must not stay trusted.
+     * A second factor was removed: without any other, the devices must not stay trusted.
      */
-    public function forgetUnlessCodesRemain(User $user): void
+    public function forgetUnlessSecondFactorRemains(User $user): void
     {
-        if (! $user->usesCodes()) {
+        if (! $user->hasSecondFactor()) {
             $this->forgetAll($user);
         }
     }

@@ -29,13 +29,14 @@ final class StaffActor
      * Staff account of the test domain with the given roles (removed by the cleanup).
      *
      * @param  array<int, string>  $roles  Role constants
+     * @param  ?string  $name  Name shown on the pages, "Test {key}" by default
      */
-    public static function withRoles(string $key, array $roles): self
+    public static function withRoles(string $key, array $roles, ?string $name = null): self
     {
         $email = $key.'@'.config('system_tests.email_domain');
         $password = 'Mot-de-passe-'.$key;
 
-        $user = User::firstOrCreate(['email' => $email], ['name' => 'Test '.$key, 'password' => $password]);
+        $user = User::firstOrCreate(['email' => $email], ['name' => $name ?? 'Test '.$key, 'password' => $password]);
         $user->roles()->sync(Role::whereIn('name', $roles)->pluck('id'));
 
         return self::login($email, $password);
@@ -109,13 +110,26 @@ final class StaffActor
      */
     public function rejectFamily(TestFamily $family, string $comment, bool $final = false): self
     {
+        return $this->fillFamilyRejection($family, $comment, $final)->confirmFamilyRejection($family);
+    }
+
+    /**
+     * FamilyValidation: open the correction request / final refusal window and write the comment, without confirming.
+     */
+    public function fillFamilyRejection(TestFamily $family, string $comment, bool $final = false): self
+    {
         $this->open('/admin/validation-familles', 'Validation des familles')
             ->browser->see($family->lastName)
             ->clickButton($final ? 'Refuser définitivement' : 'Demander correction')
             ->see($final ? 'Refus définitif' : 'Demande de correction')
-            ->fill(BrowserSession::model('rejectionComment'), $comment)
-            ->clickButton('Confirmer')
-            ->dontSee($family->email);
+            ->fill(BrowserSession::model('rejectionComment'), $comment);
+
+        return $this;
+    }
+
+    public function confirmFamilyRejection(TestFamily $family): self
+    {
+        $this->browser->clickButton('Confirmer')->dontSee($family->email);
 
         return $this;
     }
@@ -129,7 +143,11 @@ final class StaffActor
      */
     public function decideChildren(TestFamily $family, array $decisions, array $comments = []): self
     {
-        $this->chooseChildDecisions($family, $decisions, $comments);
+        return $this->chooseChildDecisions($family, $decisions, $comments)->submitChildDecisions($family);
+    }
+
+    public function submitChildDecisions(TestFamily $family): self
+    {
         $this->browser->clickButton('Soumettre la validation')->dontSee($family->email);
 
         return $this;
@@ -184,19 +202,71 @@ final class StaffActor
      */
     public function receiveGifts(TestFamily $family): self
     {
-        $request = $family->request();
-        $this->open('/admin/reception', 'Réception des cadeaux')
-            ->browser->fill(BrowserSession::model('familyNumber', 'live.debounce.300ms'), (string) $request->family_number)
-            ->see("Famille n°{$request->family_number}");
+        $this->openReception($family);
 
-        foreach ($request->children->where('status', Child::STATUS_PRINTED) as $child) {
-            $this->browser->click(sprintf('li:has-text("%s")', $child->code))
-                ->see('Détails du cadeau')
-                ->clickButton('Marquer comme reçu')
-                ->settle();
+        foreach ($family->request()->children->where('status', Child::STATUS_PRINTED) as $child) {
+            $this->selectReceivedGift($child)->browser->clickButton('Marquer comme reçu')->settle();
         }
 
         $this->browser->see('Aucun cadeau imprimé pour cette famille');
+
+        return $this;
+    }
+
+    /**
+     * GiftReception: open the page and enter the family number.
+     */
+    public function openReception(TestFamily $family): self
+    {
+        $number = $family->request()->family_number;
+
+        $this->open('/admin/reception', 'Réception des cadeaux')
+            ->browser->fill(BrowserSession::model('familyNumber', 'live.debounce.300ms'), (string) $number)
+            ->see("Famille n°{$number}");
+
+        return $this;
+    }
+
+    /**
+     * GiftReception: show the details of a printed child of the family entered.
+     */
+    public function selectReceivedGift(Child $child): self
+    {
+        $this->browser->click(sprintf('li:has-text("%s")', $child->code))->see('Détails du cadeau');
+
+        return $this;
+    }
+
+    /**
+     * SeasonManagement: open the creation form and fill it in (pickup of 2 hours in 20 days,
+     * 2 families per 30-minute slot), without saving.
+     */
+    public function fillSeasonForm(string $name): self
+    {
+        $pickupStart = now()->addDays(20)->setTime(14, 0);
+
+        $this->open('/admin/saisons', 'Gestion des saisons')
+            ->browser->clickButton('Nouvelle saison')
+            ->fill(BrowserSession::model('name'), $name)
+            ->fill(BrowserSession::model('startDate'), now()->toDateString())
+            ->fill(BrowserSession::model('endDate'), now()->addDays(30)->toDateString())
+            ->fill(BrowserSession::model('modificationDeadline'), now()->addDays(10)->toDateString())
+            ->fill(BrowserSession::model('pickupAddress'), TestSeason::PICKUP_ADDRESS)
+            ->fill(BrowserSession::model('familyLimitPerSlot'), 2)
+            ->fill(BrowserSession::model('slotDurationMinutes'), 30)
+            ->fill(BrowserSession::model('responsibleName'), TestSeason::RESPONSIBLE_NAME)
+            ->fill(BrowserSession::model('responsiblePhone'), TestSeason::RESPONSIBLE_PHONE)
+            ->fill(BrowserSession::model('responsibleEmail'), TestSeason::RESPONSIBLE_EMAIL)
+            ->clickButton('Ajouter une plage')
+            ->fill(BrowserSession::model('pickupEntries.0.start_datetime'), $pickupStart->format('Y-m-d\TH:i'))
+            ->fill(BrowserSession::model('pickupEntries.0.end_datetime'), $pickupStart->copy()->addHours(2)->format('Y-m-d\TH:i'));
+
+        return $this;
+    }
+
+    public function saveNewSeason(string $name): self
+    {
+        $this->browser->clickButton('Créer')->see('Saison créée avec succès')->see($name);
 
         return $this;
     }
@@ -231,10 +301,7 @@ final class StaffActor
      */
     public function deliverGifts(TestFamily $family, bool $allAtOnce = true): self
     {
-        $this->open('/admin/remise', 'Remise des cadeaux')
-            ->browser->fill(BrowserSession::model('searchName', 'live.debounce.300ms'), $family->lastName)
-            ->click(sprintf('li:has-text("%s")', $family->lastName))
-            ->see('enfant(s) à remettre');
+        $this->openDelivery($family);
 
         $received = $family->request()->children->where('status', Child::STATUS_RECEIVED);
 
@@ -247,6 +314,19 @@ final class StaffActor
         }
 
         $this->browser->see('Aucun cadeau à remettre pour cette famille');
+
+        return $this;
+    }
+
+    /**
+     * GiftDelivery: search the family by name and show its gifts.
+     */
+    public function openDelivery(TestFamily $family): self
+    {
+        $this->open('/admin/remise', 'Remise des cadeaux')
+            ->browser->fill(BrowserSession::model('searchName', 'live.debounce.300ms'), $family->lastName)
+            ->click(sprintf('li:has-text("%s")', $family->lastName))
+            ->see('enfant(s) à remettre');
 
         return $this;
     }

@@ -25,12 +25,27 @@ class AccessLinkMail extends Mailable implements ShouldQueue
     protected const CLOSING_TEXT = CustomText::MAIL_ACCESS_LINK_CLOSING;
 
     /**
+     * What the link is for, in the sentence above the button.
+     */
+    protected const LINK_ACTION = 'continuer votre demande';
+
+    /**
      * Create a new message instance.
      */
     public function __construct(
         public string $email,
         public string $token
     ) {}
+
+    /**
+     * Values of the placeholders of the customizable texts (name without braces => value).
+     *
+     * @return array<string, string>
+     */
+    protected function textReplacements(): array
+    {
+        return [];
+    }
 
     /**
      * Get the message envelope.
@@ -40,7 +55,7 @@ class AccessLinkMail extends Mailable implements ShouldQueue
         $replyTo = Setting::getReplyToEmail();
 
         return new Envelope(
-            subject: CustomText::get(static::SUBJECT_TEXT),
+            subject: CustomText::get(static::SUBJECT_TEXT, $this->textReplacements()),
             replyTo: $replyTo ? [$replyTo] : [],
         );
     }
@@ -56,8 +71,9 @@ class AccessLinkMail extends Mailable implements ShouldQueue
             with: [
                 'accessUrl' => url("/cadeau/{$this->token}"),
                 'siteName' => Setting::getSiteName(),
-                'introText' => CustomText::get(static::INTRO_TEXT),
-                'closingText' => CustomText::get(static::CLOSING_TEXT),
+                'introText' => CustomText::get(static::INTRO_TEXT, $this->textReplacements()),
+                'closingText' => CustomText::get(static::CLOSING_TEXT, $this->textReplacements()),
+                'linkAction' => static::LINK_ACTION,
                 'footerText' => CustomText::get(CustomText::MAIL_FOOTER),
             ],
         );

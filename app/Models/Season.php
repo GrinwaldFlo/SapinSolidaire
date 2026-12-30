@@ -183,6 +183,17 @@ class Season extends Model
     }
 
     /**
+     * Get the last season before this one in which families made a request.
+     */
+    public function previousWithRequests(): ?self
+    {
+        return self::where('start_date', '<', $this->start_date->toDateString())
+            ->has('giftRequests')
+            ->orderByDesc('start_date')
+            ->first();
+    }
+
+    /**
      * Get the next upcoming season.
      */
     public static function getNextFuture(): ?self

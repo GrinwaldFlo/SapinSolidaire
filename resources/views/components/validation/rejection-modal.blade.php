@@ -1,7 +1,7 @@
 @props(['showRejectionModal', 'isFinalRejection', 'request' => null, 'predefinedRejectionMessages' => [], 'selectedRejectionMessageKey' => ''])
 
 @if($showRejectionModal)
-    <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div class="modal-backdrop">
         <div class="bg-white dark:bg-zinc-800 rounded-lg shadow-xl p-6 max-w-lg w-full mx-4">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">
                 {{ $isFinalRejection ? 'Refus définitif' : 'Demande de correction' }}

@@ -5,7 +5,7 @@
         <div class="notice-success">{{ session('invitation-message') }}</div>
     @endif
 
-    <form wire:submit="invite" class="page-stack">
+    <form wire:submit="invite" class="card page-stack">
         <div>
             <label for="invitation-email" class="field-label">Adresse e-mail</label>
             <input type="email" id="invitation-email" wire:model="email" required autocomplete="off"

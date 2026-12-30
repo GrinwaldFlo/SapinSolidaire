@@ -4,7 +4,8 @@ namespace App\SystemTests;
 
 /**
  * Journal of a system test run: one JSON line per event, written by the tests
- * (scenario started / step done / scenario finished) and read by the report.
+ * (scenario started / step done / scenario finished) and read by the report,
+ * or by the guide (chapter / step) and read by the illustrated guide.
  */
 final class SystemTestJournal
 {
@@ -13,6 +14,10 @@ final class SystemTestJournal
     public const STEP = 'step';
 
     public const SCENARIO_FINISHED = 'scenario_finished';
+
+    public const GUIDE_CHAPTER = 'guide_chapter';
+
+    public const GUIDE_STEP = 'guide_step';
 
     public const STATUS_PASSED = 'passed';
 

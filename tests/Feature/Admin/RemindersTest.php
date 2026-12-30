@@ -141,7 +141,8 @@ test('shows the date of the last change made by the family', function () {
     $log->forceFill(['created_at' => now()->setDate(2026, 11, 2)->setTime(14, 30)])->save();
 
     Livewire::actingAs($this->admin)->test(Reminders::class)
-        ->assertSee('02/11/2026 14:30');
+        // Stored in UTC, shown in Swiss time
+        ->assertSee('02/11/2026 15:30');
 });
 
 test('toggle all selects every line of a list then clears it', function () {

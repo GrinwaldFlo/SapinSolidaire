@@ -53,7 +53,7 @@ class EmailCodeLoginController extends Controller
         $request->session()->forget('login.id');
         $loginLog->useMethod(UserLoginLog::METHOD_EMAIL_CODE);
         $secondFactor->markVerified($user);
-        $trustedDevices->trust($user);
+        $trustedDevices->trustIfRemembered($user);
 
         Auth::guard('web')->login($user, $request->session()->pull('login.remember', false));
         $request->session()->regenerate();

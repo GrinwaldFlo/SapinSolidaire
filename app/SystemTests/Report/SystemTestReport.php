@@ -7,7 +7,6 @@ use App\SystemTests\SystemTestPaths;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 /**
@@ -60,17 +59,11 @@ class SystemTestReport
      */
     private function publish(): void
     {
-        $target = (string) config('system_tests.public_path');
-
-        File::deleteDirectory($target);
-        File::ensureDirectoryExists($target);
-        File::copy(SystemTestPaths::report(), $target.'/index.html');
-
-        foreach (['screenshots' => SystemTestPaths::screenshots(), 'mails' => SystemTestPaths::mails()] as $folder => $source) {
-            if (is_dir($source)) {
-                File::copyDirectory($source, $target.'/'.$folder);
-            }
-        }
+        PublicFolder::replace(
+            (string) config('system_tests.public_path'),
+            (string) file_get_contents(SystemTestPaths::report()),
+            ['screenshots' => SystemTestPaths::screenshots(), 'mails' => SystemTestPaths::mails()]
+        );
     }
 
     /**

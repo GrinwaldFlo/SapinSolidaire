@@ -2,7 +2,7 @@ Chère famille {!! $familyName !!},
 
 {!! $introText !!}
 
-Les cadeaux sont prêts !
+{!! $highlightText !!}
 
 @if($slotDate && $slotStartTime && $slotEndTime)
 Merci de venir chercher vos cadeaux le {!! $slotDate !!} :
