@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\AccessLinkReminderService;
 use App\Services\CustomText;
 use App\Services\UnusedAccessLink;
+use App\Support\LocalTime;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
@@ -279,7 +280,7 @@ test('the last reminder date is shown and the email stays listed until it regist
     expect($link->lastReminderAt)->not->toBeNull()
         ->and($link->requestCount)->toBe(1);
 
-    $component->assertSee($link->lastReminderAt->format('d/m/Y H:i'));
+    $component->assertSee(LocalTime::format($link->lastReminderAt, 'd/m/Y H:i'));
 });
 
 test('emails not listed or with an opened link are not reminded', function () {

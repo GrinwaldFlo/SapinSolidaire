@@ -68,7 +68,7 @@ L'invitation contient un lien d'accès personnel, valable {{ \App\Models\EmailTo
                                 <div class="cell-subtext">{{ $invitation->blockedReason() }}</div>
                             @endif
                         </td>
-                        <td class="table-cell-muted">{{ $invitation->lastInvitedAt?->format('d/m/Y H:i') ?? '—' }}</td>
+                        <td class="table-cell-muted">{{ $invitation->lastInvitedAt ? \App\Support\LocalTime::format($invitation->lastInvitedAt, 'd/m/Y H:i') : '—' }}</td>
                     </tr>
                 @empty
                     <tr>
