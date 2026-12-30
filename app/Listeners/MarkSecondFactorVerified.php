@@ -14,7 +14,7 @@ use Laravel\Passkeys\Events\PasskeyVerified;
 
 /**
  * Passkey used or added, 2FA code (or recovery code) given at login, 2FA enabled with a first code.
- * The browser becomes a trusted device.
+ * The browser becomes a trusted device if "remember me" was checked at login.
  */
 class MarkSecondFactorVerified
 {
@@ -38,7 +38,7 @@ class MarkSecondFactorVerified
         }
 
         $this->secondFactor->markVerified($event->user);
-        $this->trustedDevices->trust($event->user);
+        $this->trustedDevices->trustIfRemembered($event->user);
     }
 
     private function logPasskey(User $user): void

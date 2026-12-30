@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Support\BrowserName;
+use Illuminate\Auth\Recaller;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Str;
 
@@ -15,8 +17,40 @@ use Illuminate\Support\Str;
 class TrustedDevices
 {
     /**
-     * The user just proved a second factor in this browser.
+     * The user just proved a second factor in this browser: trusted only if "remember me" was checked at login.
      */
+    public function trustIfRemembered(User $user): void
+    {
+        if ($this->isRemembered($user)) {
+            $this->trust($user);
+        }
+    }
+
+    /**
+     * Whether "remember me" was checked: during a login, in the request (passkey) or kept in the session since the
+     * password (code); once logged in, known from the cookie. A former cookie, no longer valid, does not count.
+     */
+    public function isRemembered(User $user): bool
+    {
+        if (! Auth::check()) {
+            return request()->routeIs('passkey.login')
+                ? request()->boolean('remember')
+                : (bool) session('login.remember', false);
+        }
+
+        $cookie = request()->cookie(Auth::guard()->getRecallerName());
+
+        if (! is_string($cookie)) {
+            return false;
+        }
+
+        $recaller = new Recaller($cookie);
+
+        return $recaller->valid()
+            && $recaller->id() === (string) $user->getAuthIdentifier()
+            && hash_equals((string) $user->getRememberToken(), $recaller->token());
+    }
+
     public function trust(User $user): void
     {
         $device = $this->current($user);

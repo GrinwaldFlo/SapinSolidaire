@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\EmailCodes;
 use App\Services\SecondFactor;
+use App\Services\TrustedDevices;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,14 +41,14 @@ class SecondFactorController extends Controller
      * Ask for the 2FA code with the login pages (authenticator app: page of Fortify, or code by email):
      * the session goes back to "password accepted, code expected".
      */
-    public function code(Request $request, EmailCodes $emailCodes): RedirectResponse
+    public function code(Request $request, EmailCodes $emailCodes, TrustedDevices $trustedDevices): RedirectResponse
     {
         $user = $request->user();
         $byEmail = $request->input('method') === 'email';
         abort_unless($byEmail ? $user->hasEmailCodesEnabled() : $user->hasEnabledTwoFactorAuthentication(), 404);
 
         $guard = Auth::guard('web');
-        $remember = $request->hasCookie($guard->getRecallerName());
+        $remember = $trustedDevices->isRemembered($user);
         $guard->logoutCurrentDevice();
         $request->session()->regenerate();
         $request->session()->put(['login.id' => $user->getKey(), 'login.remember' => $remember]);

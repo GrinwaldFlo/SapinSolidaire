@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Services\SecondFactor;
+use App\Services\TrustedDevices;
 use App\Services\UserInvitationService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Http\UploadedFile;
@@ -112,7 +113,6 @@ function passkeyLoginThenNewSession(FakeAuthenticator $authenticator, bool $reme
 test('after a passkey login with "remember me", the passkey is not asked again until the trust expires', function () {
     addPasskey($admin = staff(Role::ADMIN), $this->authenticator);
     newSession();
-    TrustedDevice::query()->delete();
     passkeyLoginThenNewSession($this->authenticator, remember: true);
 
     $this->travel(TrustedDevice::VALIDITY_DAYS - 1)->days();
@@ -132,11 +132,45 @@ test('after a passkey login without "remember me", the login is asked again', fu
     passkeyLoginThenNewSession($this->authenticator, remember: false);
 
     $this->get(route('admin.users'))->assertRedirect(route('login'));
+    expect(TrustedDevice::count())->toBe(0);
+
+    // The password alone does not replace the passkey
+    passwordLogin(User::sole());
+    $this->get(route('admin.users'))->assertRedirect(route('second-factor.challenge'));
 });
+
+test('a passkey confirmed after a password login trusts the browser only with a valid "remember me"', function (bool $remember, bool $loggedOutElsewhere, int $devices) {
+    addPasskey($admin = staff(Role::ADMIN), $this->authenticator);
+    newSession();
+
+    $response = $this->post(route('login.store'), ['email' => $admin->email, 'password' => 'password', 'remember' => $remember]);
+    $cookieName = Auth::guard()->getRecallerName();
+
+    if ($remember) {
+        // JSON requests only send the cookies with credentials
+        $this->withCredentials()->withCookie($cookieName, $response->getCookie($cookieName)->getValue());
+    }
+
+    if ($loggedOutElsewhere) {
+        $admin->fresh()->forceFill(['remember_token' => 'other'])->save();
+        Auth::forgetGuards();
+    }
+
+    $options = $this->getJson(route('passkey.confirm-options'))->assertOk()->json('options');
+    $this->postJson(route('passkey.confirm'), ['credential' => $this->authenticator->verify($options)])->assertSuccessful();
+
+    $this->get(route('admin.users'))->assertOk();
+    expect(TrustedDevice::count())->toBe($devices);
+})->with([
+    'checked' => [true, false, 1],
+    'not checked' => [false, false, 0],
+    'cookie no longer valid' => [true, true, 0],
+]);
 
 test('removing a passkey forgets the devices only once no second factor is left', function (bool $withTwoFactor, int $devices) {
     app(SecondFactor::class)->markVerified($admin = staff(Role::ADMIN, $withTwoFactor));
     addPasskey($admin, $this->authenticator);
+    app(TrustedDevices::class)->trust($admin);
     expect($admin->trustedDevices()->count())->toBe(1);
     $this->get(route('passkeys.show'))->assertOk()->assertSee(__('Trusted devices'));
 

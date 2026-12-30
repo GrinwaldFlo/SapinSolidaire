@@ -1,11 +1,13 @@
 <?php
 
 use App\Livewire\Admin\Reminders;
+use App\Livewire\Family\GiftRequestForm;
 use App\Mail\NewSeasonInvitationMail;
 use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
 use App\Models\GiftRequest;
+use App\Models\RegistrationFunnelCounter;
 use App\Models\Role;
 use App\Models\Season;
 use App\Models\SentMailLog;
@@ -147,6 +149,23 @@ test('the invitation is sent with an access link to the selected families only',
     Mail::assertQueued(NewSeasonInvitationMail::class, fn (NewSeasonInvitationMail $mail) => $mail->hasTo($selected->email) && $mail->token === $token->token);
     expect(SentMailLog::where('purpose', SentMailLog::PURPOSE_NEW_SEASON_INVITATION)->pluck('recipient_email')->all())->toBe([$selected->email])
         ->and(EmailToken::where('email', $other->email)->exists())->toBeFalse();
+});
+
+test('an invited family is counted in the registration statistics only once it opens its link', function () {
+    $family = ($this->createFamily)('Dupont');
+    ($this->createFamily)('Martin');
+    app(NewSeasonInvitationService::class)->send($this->season, Family::pluck('id')->all());
+
+    expect(RegistrationFunnelCounter::count())->toBe(0);
+
+    $token = EmailToken::where('email', $family->email)->sole()->token;
+    Livewire::test(GiftRequestForm::class, ['token' => $token]);
+    Livewire::test(GiftRequestForm::class, ['token' => $token]);
+
+    expect(RegistrationFunnelCounter::where('season_id', $this->season->id)->pluck('count', 'step')->all())->toEqual([
+        RegistrationFunnelCounter::STEP_LINK_REQUESTED => 1,
+        RegistrationFunnelCounter::STEP_LINK_OPENED => 1,
+    ]);
 });
 
 test('a family just invited cannot be invited again, later only by checking it', function () {

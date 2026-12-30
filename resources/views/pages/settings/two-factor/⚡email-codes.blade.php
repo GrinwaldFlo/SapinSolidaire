@@ -50,7 +50,7 @@ new class extends Component {
 
         $user->forceFill(['email_code_confirmed_at' => now()])->save();
         $secondFactor->markVerified($user);
-        $trustedDevices->trust($user);
+        $trustedDevices->trustIfRemembered($user);
 
         $this->reset('code', 'codeSent');
         $this->enabled = true;

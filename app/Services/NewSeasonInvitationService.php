@@ -6,7 +6,6 @@ use App\Mail\NewSeasonInvitationMail;
 use App\Models\Child;
 use App\Models\EmailToken;
 use App\Models\Family;
-use App\Models\RegistrationFunnelCounter;
 use App\Models\Season;
 use App\Models\SentMailLog;
 use App\Models\Setting;
@@ -90,16 +89,13 @@ class NewSeasonInvitationService
     private function sendSelected(Season $season, array $familyIds): int
     {
         $mailer = app(FamilyMailer::class);
-        $funnel = app(RegistrationFunnel::class);
 
         return $this->invitations($season)
             ->filter(fn (NewSeasonInvitation $invitation) => $invitation->canBeInvited()
                 && in_array($invitation->family->id, $familyIds, true))
-            ->each(function (NewSeasonInvitation $invitation) use ($season, $mailer, $funnel): void {
+            ->each(function (NewSeasonInvitation $invitation) use ($season, $mailer): void {
                 $family = $invitation->family;
                 $token = EmailToken::createForEmail($family->email);
-                // Like a link requested on the home page: counted once per registration
-                $funnel->record($season, $family->email, RegistrationFunnelCounter::STEP_LINK_REQUESTED);
                 $mailer->queueForEmail(
                     $family->email,
                     new NewSeasonInvitationMail($family->email, $token->token, (string) $family->last_name, $season->name),
