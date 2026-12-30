@@ -36,6 +36,7 @@ Les membres de l'équipe sont invités par un administrateur : il n'y a pas d'in
 | [Installation](_doc/installation.md) (en anglais) | Installation sur un hébergement partagé, mises à jour et développement |
 | [Description fonctionnelle](_doc/implementation.md) | Fonctionnement détaillé de l'application |
 | [Exigences](_doc/exigences.md) | Liste des exigences, vérifiées par les tests système |
+| [Rapport des tests système](https://sapinsolidaire.grinwald.net/rapport-tests/) | Dernier rapport publié : parcours testés, exigences vérifiées et captures d'écran |
 | [Guide technique](CLAUDE.md) (en anglais) | Architecture, règles métier et conventions du code |
 
 ## Technique
