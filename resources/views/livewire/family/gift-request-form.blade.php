@@ -198,7 +198,7 @@
                         </div>
 
                         <div>
-                            <label for="lastName" class="field-label">Nom *</label>
+                            <label for="lastName" class="field-label">Nom de famille *</label>
                             <input type="text" id="lastName" wire:model="lastName" wire:blur="validateFamilyFields"
                                 autocomplete="family-name"
                                 class="{{ isset($fieldErrors['lastName']) && in_array('lastName', $touchedFields) ? 'field-input-error' : 'field-input' }}">
