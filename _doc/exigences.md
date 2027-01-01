@@ -150,7 +150,7 @@ Acteurs : famille, validateur de familles (`validateFamily`), validateur (`valid
 | EXI-DOU-01 | L'administrateur lance à la demande l'analyse des doublons : les paires de familles dont la similarité atteint le seuil (55 % par défaut, réglable) sont listées par similarité décroissante. |
 | EXI-DOU-02 | Une paire peut être ignorée, depuis la liste ou depuis la fenêtre de fusion : elle n'est plus proposée lors des analyses suivantes. |
 | EXI-DOU-03 | Les paires ignorées sont listées et peuvent être restaurées : la paire est de nouveau proposée. |
-| EXI-DOU-04 | Deux familles peuvent être fusionnées en choisissant la famille conservée : les demandes de l'autre famille lui sont rattachées et l'autre famille est supprimée. |
+| EXI-DOU-04 | Deux familles peuvent être fusionnées en choisissant la famille conservée : les demandes de l'autre famille lui sont rattachées et l'autre famille est supprimée ; la fusion est journalisée. |
 
 ## Rôles et accès
 

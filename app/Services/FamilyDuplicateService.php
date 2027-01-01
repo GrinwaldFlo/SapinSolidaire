@@ -15,10 +15,30 @@ class FamilyDuplicateService
     /** Minimum similarity score (%) for two families to be reported as potential duplicates. */
     public const DEFAULT_THRESHOLD = 55.0;
 
+    /** Minimum similarity (0-1) of two first names for the children to be possibly the same child. */
+    private const MIN_CHILD_NAME_SIMILARITY = 0.7;
+
+    /** Maximum difference (years) of two birth years for the children to be possibly the same child. */
+    private const MAX_CHILD_BIRTH_YEAR_GAP = 2;
+
     /**
      * Merge choice taking the exclusion state (excluded or not, with its reason) of the removed family.
      */
     public const EXCLUSION_FIELD = 'exclusion';
+
+    /**
+     * Labels of the family fields that a merge can take from the removed family.
+     */
+    public const MERGE_FIELD_LABELS = [
+        'email' => 'Email',
+        'first_name' => 'Prénom',
+        'last_name' => 'Nom',
+        'phone' => 'Téléphone',
+        'street_name' => 'Rue',
+        'house_no' => 'N° de rue',
+        'postal_code' => 'Code postal',
+        'city' => 'Ville',
+    ];
 
     /**
      * Reason given to the active-season request finally rejected by a merge when the exclusion has none.
@@ -98,10 +118,10 @@ class FamilyDuplicateService
         $total = 0.0;
         $max = 0.0;
 
-        // Last name (30 pts)
-        $max += 30;
+        // Last name (25 pts)
+        $max += 25;
         $s = $this->similarityRatioSwap($a->last_name, $b->last_name, $b->first_name);
-        $pts = round($s * 30, 1);
+        $pts = round($s * 25, 1);
         $details['last_name'] = $pts;
         $total += $pts;
 
@@ -140,9 +160,9 @@ class FamilyDuplicateService
         $details['phone'] = $pts;
         $total += $pts;
 
-        // Children similarity (20 pts)
-        $max += 20;
-        $pts = round($this->childrenScore($a, $b) * 20, 1);
+        // Children similarity (35 pts)
+        $max += 35;
+        $pts = round($this->childrenScore($a, $b) * 35, 1);
         $details['children'] = $pts;
         $total += $pts;
 
@@ -152,17 +172,31 @@ class FamilyDuplicateService
     }
 
     /**
-     * Score children overlap between 0 and 1.
+     * Score children overlap between 0 and 1: best overlap between one request of each family.
+     * Seasons are never mixed: the name and birth year of a child may be written differently from one
+     * season to the next, and would count as another child.
      */
     private function childrenScore(Family $a, Family $b): float
     {
-        $childrenA = $a->giftRequests->flatMap(fn ($r) => $r->children)->values();
-        $childrenB = $b->giftRequests->flatMap(fn ($r) => $r->children)->values();
+        $best = 0.0;
 
-        if ($childrenA->isEmpty() && $childrenB->isEmpty()) {
-            return 0.0; // both have no children, treat it as like full different
+        foreach ($a->giftRequests as $requestA) {
+            foreach ($b->giftRequests as $requestB) {
+                $best = max($best, $this->childrenOverlap($requestA->children, $requestB->children));
+            }
         }
 
+        return $best;
+    }
+
+    /**
+     * Share (0-1) of the children of the largest list found in the other one.
+     *
+     * @param  Collection<int, Child>  $childrenA
+     * @param  Collection<int, Child>  $childrenB
+     */
+    private function childrenOverlap(Collection $childrenA, Collection $childrenB): float
+    {
         if ($childrenA->isEmpty() || $childrenB->isEmpty()) {
             return 0.0;
         }
@@ -192,23 +226,36 @@ class FamilyDuplicateService
             }
         }
 
-        $total = max($childrenA->count(), $childrenB->count());
-
-        return $total > 0 ? $matched / $total : 0.0;
+        return $matched / max($childrenA->count(), $childrenB->count());
     }
 
+    /**
+     * Similarity of two children between 0 and 1. Different first names or distant birth years are
+     * never the same child, whatever the other criteria.
+     */
     private function childSimilarity(Child $a, Child $b): float
     {
-        $score = 0.0;
+        $nameSimilarity = $this->childNameSimilarity($a->first_name, $b->first_name);
+
+        if ($nameSimilarity < self::MIN_CHILD_NAME_SIMILARITY) {
+            return 0.0;
+        }
+
+        $birthYearGap = $a->birth_year && $b->birth_year ? abs($a->birth_year - $b->birth_year) : null;
+
+        if ($birthYearGap !== null && $birthYearGap > self::MAX_CHILD_BIRTH_YEAR_GAP) {
+            return 0.0;
+        }
 
         // First name (60%)
-        $score += 0.6 * $this->similarityRatio($a->first_name, $b->first_name);
+        $score = 0.6 * $nameSimilarity;
 
         // Birth year (30%)
-        if ($a->birth_year && $b->birth_year) {
-            $diff = abs($a->birth_year - $b->birth_year);
-            $score += 0.3 * ($diff === 0 ? 1.0 : ($diff === 1 ? 0.5 : 0.0));
-        }
+        $score += match ($birthYearGap) {
+            0 => 0.3,
+            1 => 0.15,
+            default => 0.0,
+        };
 
         // Gender (10%)
         if ($a->gender && $b->gender && $a->gender === $b->gender) {
@@ -218,6 +265,31 @@ class FamilyDuplicateService
         return $score;
     }
 
+    /**
+     * Similarity of two first names between 0 and 1. A name whose words are all in the other one is
+     * the same name: families sometimes add the last name or a remark ("Ema" / "Ema Martin").
+     */
+    private function childNameSimilarity(?string $a, ?string $b): float
+    {
+        $wordsA = $this->words($a);
+        $wordsB = $this->words($b);
+
+        if ($wordsA !== [] && $wordsB !== []
+            && (array_diff($wordsA, $wordsB) === [] || array_diff($wordsB, $wordsA) === [])) {
+            return 1.0;
+        }
+
+        return $this->similarityRatio($a, $b);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function words(?string $text): array
+    {
+        return preg_split('/[^\p{L}\p{N}]+/u', $this->normalizeText($text), -1, PREG_SPLIT_NO_EMPTY);
+    }
+
     private function similarityRatioSwap(?string $a1, ?string $b1, ?string $b2): float
     {
         return max($this->similarityRatio($a1, $b1), $this->similarityRatio($a1, $b2));
@@ -225,14 +297,12 @@ class FamilyDuplicateService
 
     /**
      * Similarity ratio between two strings (0–1) using similar_text.
-     * Inputs are trimmed and lowercased before comparison.
+     * Inputs are normalised before comparison (normalizeText()).
      */
     private function similarityRatio(?string $a, ?string $b): float
     {
-        $a = mb_strtolower(trim($a ?? ''));
-        $b = mb_strtolower(trim($b ?? ''));
-        $a = preg_replace('/\p{M}/u', '', \Normalizer::normalize($a, \Normalizer::FORM_D));
-        $b = preg_replace('/\p{M}/u', '', \Normalizer::normalize($b, \Normalizer::FORM_D));
+        $a = $this->normalizeText($a);
+        $b = $this->normalizeText($b);
 
         if ($a === '' && $b === '') {
             return 1.0;
@@ -243,6 +313,16 @@ class FamilyDuplicateService
         similar_text($a, $b, $percent);
 
         return $percent / 100.0;
+    }
+
+    /**
+     * Trimmed, lowercase text without accents.
+     */
+    private function normalizeText(?string $text): string
+    {
+        $text = mb_strtolower(trim($text ?? ''));
+
+        return preg_replace('/\p{M}/u', '', \Normalizer::normalize($text, \Normalizer::FORM_D));
     }
 
     /**
@@ -277,9 +357,8 @@ class FamilyDuplicateService
                 Season::lockForNumbering($activeSeason->id);
             }
 
-            // Apply chosen fields on the kept family
-            $familyFields = ['email', 'first_name', 'last_name', 'phone', 'street_name', 'house_no', 'postal_code', 'city'];
-            foreach ($familyFields as $field) {
+            // Apply chosen fields on the kept family (saved once the removed family is deleted)
+            foreach (array_keys(self::MERGE_FIELD_LABELS) as $field) {
                 if (in_array($field, $chosenFields)) {
                     $keepFamily->$field = $removeFamily->$field;
                 }
@@ -288,7 +367,6 @@ class FamilyDuplicateService
                 $keepFamily->excluded_at = $removeFamily->excluded_at;
                 $keepFamily->exclusion_reason = $removeFamily->exclusion_reason;
             }
-            $keepFamily->save();
 
             // Re-assign gift requests from the removed family
             foreach ($removeFamily->giftRequests()->with('children')->get() as $removeRequest) {
@@ -307,7 +385,9 @@ class FamilyDuplicateService
                 }
             }
 
+            // Deleted before saving the kept family, which may take its email (unique)
             $removeFamily->delete();
+            $keepFamily->save();
 
             return $activeSeason ? $this->alignActiveRequestWithExclusion($keepFamily, $activeSeason) : null;
         });

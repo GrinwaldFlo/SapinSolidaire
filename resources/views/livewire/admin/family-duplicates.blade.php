@@ -195,16 +195,7 @@
 
                     {{-- Field-level overrides --}}
                     @php
-                        $familyFields = [
-                            'email'       => 'Email',
-                            'first_name'  => 'Prénom',
-                            'last_name'   => 'Nom',
-                            'phone'       => 'Téléphone',
-                            'street_name' => 'Rue',
-                            'house_no'    => 'N° de rue',
-                            'postal_code' => 'Code postal',
-                            'city'        => 'Ville',
-                        ];
+                        $familyFields = \App\Services\FamilyDuplicateService::MERGE_FIELD_LABELS;
                         $keptFamily    = $keepSide === 'A' ? $modalPair['familyA'] : $modalPair['familyB'];
                         $removedFamily = $keepSide === 'A' ? $modalPair['familyB'] : $modalPair['familyA'];
                     @endphp

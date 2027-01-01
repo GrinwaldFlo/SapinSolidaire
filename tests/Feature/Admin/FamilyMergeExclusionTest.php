@@ -144,6 +144,38 @@ test('confirming a merge that excludes the family logs the final rejection', fun
             ->where('gift_request_id', $this->activeRequest->id)->exists())->toBeTrue();
 });
 
+test('the merged family can take the email of the removed one', function () {
+    Livewire::actingAs($this->admin)
+        ->test(FamilyDuplicates::class)
+        ->call('openMerge', $this->kept->id, $this->removed->id)
+        ->set('overrideFields', ['email'])
+        ->call('confirmMerge')
+        ->assertHasNoErrors();
+
+    expect($this->kept->fresh()->email)->toBe('ancienne@example.com')
+        ->and($this->removed->fresh())->toBeNull()
+        ->and($this->kept->giftRequests()->count())->toBe(2)
+        ->and($this->printed->fresh()->code)->toBe('092/1');
+});
+
+test('every merge is logged with both families and the fields taken from the removed one', function () {
+    $this->removed->update(['first_name' => 'Dan', 'phone' => '+41790000000']);
+
+    Livewire::actingAs($this->admin)
+        ->test(FamilyDuplicates::class)
+        ->call('openMerge', $this->kept->id, $this->removed->id)
+        ->set('overrideFields', ['first_name', 'phone', 'unknown'])
+        ->call('confirmMerge');
+
+    $log = AdminActionLog::where('action_type', AdminActionLog::ACTION_FAMILY_MERGED)->sole();
+
+    expect($log->user_id)->toBe($this->admin->id)
+        ->and($log->family_id)->toBe($this->kept->id)
+        ->and($log->description)->toBe('Familles fusionnées: Dan Petrovic (ancienne@example.com) supprimée, '
+            .'Danijel Petrovic (nouvelle@example.com) conservée (repris de la famille supprimée: Prénom, Téléphone)')
+        ->and(AdminActionLog::count())->toBe(1);
+});
+
 test('the command lifts the exclusion of families excluded with an active request', function () {
     // State left by the former merge: exclusion carried over, request still validated
     $this->kept->exclude('Cadeaux non retirés');
