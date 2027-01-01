@@ -46,7 +46,7 @@
                 </div>
 
                 <div>
-                    <label for="lastNameWizard" class="field-label">Nom *</label>
+                    <label for="lastNameWizard" class="field-label">Nom de famille *</label>
                     <input
                         id="lastNameWizard"
                         type="text"

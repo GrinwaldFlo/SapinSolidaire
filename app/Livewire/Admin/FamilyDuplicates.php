@@ -10,6 +10,7 @@ use App\Models\Season;
 use App\Services\FamilyDuplicateService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 class FamilyDuplicates extends Component
@@ -125,8 +126,16 @@ class FamilyDuplicates extends Component
             : Family::findOrFail($this->familyAId);
 
         $service = app(FamilyDuplicateService::class);
-        $requestOutcome = $service->merge($keepFamily, $removeFamily, $this->overrideFields);
-        $this->logMergeOutcome($requestOutcome, $keepFamily->fresh());
+        // Written before the merge, which changes the kept family and deletes the other one
+        $summary = $this->mergeLogDescription($keepFamily, $removeFamily);
+
+        $requestOutcome = DB::transaction(function () use ($service, $keepFamily, $removeFamily, $summary) {
+            $outcome = $service->merge($keepFamily, $removeFamily, $this->overrideFields);
+            AdminActionLog::record(AdminActionLog::ACTION_FAMILY_MERGED, $summary, $keepFamily->id);
+            $this->logMergeOutcome($outcome, $keepFamily->fresh());
+
+            return $outcome;
+        });
 
         // Remove all pairs involving either merged family from the cache.
         $mergedIds = [$keepFamily->id, $removeFamily->id];
@@ -140,6 +149,19 @@ class FamilyDuplicates extends Component
             FamilyDuplicateService::MERGE_REQUEST_REOPENED => ' La famille n\'étant plus exclue, sa demande de la saison active a été remise en attente.',
             default => '',
         });
+    }
+
+    /**
+     * Both families as they are before the merge, and the values taken from the removed one.
+     */
+    private function mergeLogDescription(Family $keepFamily, Family $removeFamily): string
+    {
+        $describe = fn (Family $family) => "{$family->full_name} ({$family->email})";
+        $labels = [...FamilyDuplicateService::MERGE_FIELD_LABELS, FamilyDuplicateService::EXCLUSION_FIELD => 'Exclusion'];
+        $takenFields = array_intersect_key($labels, array_flip($this->overrideFields));
+
+        return "Familles fusionnées: {$describe($removeFamily)} supprimée, {$describe($keepFamily)} conservée"
+            .($takenFields === [] ? '' : ' (repris de la famille supprimée: '.implode(', ', $takenFields).')');
     }
 
     /**

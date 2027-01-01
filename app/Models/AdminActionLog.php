@@ -21,6 +21,8 @@ class AdminActionLog extends Model
 
     public const ACTION_FAMILY_DELETED = 'family_deleted';
 
+    public const ACTION_FAMILY_MERGED = 'family_merged';
+
     public const ACTION_EMAIL_SENT = 'email_sent';
 
     public const ACTION_GIFT_UPDATED = 'gift_updated';
@@ -54,6 +56,7 @@ class AdminActionLog extends Model
             self::ACTION_FAMILY_STATUS_RESET => 'Réinitialisation statut famille',
             self::ACTION_FAMILY_EXCLUDED => 'Exclusion famille',
             self::ACTION_FAMILY_DELETED => 'Suppression famille',
+            self::ACTION_FAMILY_MERGED => 'Fusion de familles',
             self::ACTION_EMAIL_SENT => 'Envoi e-mail',
             self::ACTION_GIFT_UPDATED => 'Modification cadeau',
             self::ACTION_CHILD_STATUS_RESET => 'Réinitialisation statut enfant',

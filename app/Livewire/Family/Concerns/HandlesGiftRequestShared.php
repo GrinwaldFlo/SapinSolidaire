@@ -144,7 +144,7 @@ trait HandlesGiftRequestShared
 
         $messages = [
             'firstName.required' => 'Le prénom est obligatoire.',
-            'lastName.required' => 'Le nom est obligatoire.',
+            'lastName.required' => 'Le nom de famille est obligatoire.',
             'city.required' => 'La ville est obligatoire.',
             'phone.required' => 'Le numéro de téléphone est obligatoire.',
         ];
